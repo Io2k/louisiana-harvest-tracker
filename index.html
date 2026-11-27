@@ -1,0 +1,569 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Louisiana Harvest Tracker</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --bg:#F6F1E6; --bg2:#EDE6D6; --surface:#FFFEF9; --surface2:#F3EEDF;
+    --ink:#1C2B22; --muted:#6B7A6E; --line:#DDD3BB;
+    --green:#1E3D2E; --green2:#2A5A42; --moss:#5C7A4A;
+    --brass:#C07A1F; --brass2:#E8A33D; --orange:#D95D26;
+    --teal:#2A7A7A; --brown:#6B4A2F;
+    --chip:#EAF0E2; --danger:#B42318;
+    --shadow:0 10px 30px rgba(28,43,34,.10);
+    --radius:18px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#101713; --bg2:#0D120F; --surface:#1A241E; --surface2:#222F27;
+      --ink:#EDE8D8; --muted:#9AA99E; --line:#2E3D33;
+      --green:#A8C3A0; --green2:#7FB08A; --chip:#243428;
+      --shadow:0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:ui-sans-system,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;line-height:1.5}
+  a{color:var(--green2)}
+  button,input,select,textarea{font:inherit}
+  button,[role="button"]{min-height:44px}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 18px 40px}
+  /* HERO */
+  .hero{position:relative;overflow:hidden;background:var(--green);color:#FFF8E6;margin:0 -18px;padding:28px 22px 0;border-bottom:4px solid var(--brass)}
+  @media(prefers-color-scheme:dark){.hero{background:#16241C}}
+  .hero-top{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-start;position:relative;z-index:2}
+  .eyebrow{letter-spacing:.14em;text-transform:uppercase;font-size:11px;font-weight:800;color:var(--brass2)}
+  .hero h1{font-family:Georgia, 'Times New Roman', serif;font-size:clamp(36px,6vw,62px);line-height:.92;margin:8px 0 10px;font-weight:900;letter-spacing:-.02em}
+  .hero h1 span{color:var(--brass2)}
+  .hero p{max-width:560px;color:#E8DDC2;margin:0;font-size:16px;line-height:1.5}
+  .season-pill{display:flex;gap:8px;align-items:center;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);padding:6px 6px 6px 14px;border-radius:999px;backdrop-filter:blur(6px)}
+  .season-pill select{background:#FFF;color:#1C2B22;border:0;border-radius:999px;padding:9px 12px;font-weight:700}
+  .hero-art{margin:22px -22px 0;height:118px;position:relative}
+  .hero-art svg{width:100%;height:100%;display:block}
+  .hero-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:-8px;position:relative;z-index:2;padding-bottom:18px}
+  @media(max-width:700px){.hero-stats{grid-template-columns:1fr 1fr}}
+  .hstat{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:14px}
+  .hstat b{font-size:28px;line-height:1;display:block;font-family:Georgia,serif}
+  .hstat span{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#D8CCA8;font-weight:700}
+  /* LAYOUT */
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}
+  .tab{border:1px solid var(--line);background:var(--surface);padding:10px 16px;border-radius:999px;font-weight:700;cursor:pointer}
+  .tab.active{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .grid{display:grid;grid-template-columns:1.05fr .95fr;gap:18px;align-items:start}
+  @media(max-width:860px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
+  .card-head{padding:18px 18px 0;display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+  .card-head h2{font-family:Georgia,serif;font-size:22px;margin:0;line-height:1.1}
+  .card-head p{margin:4px 0 0;color:var(--muted);font-size:14px}
+  .badge{font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:800;background:var(--chip);padding:6px 9px;border-radius:999px;white-space:nowrap}
+  .form{padding:18px;display:grid;gap:16px}
+  label{font-size:13px;font-weight:800;letter-spacing:.02em;display:block;margin-bottom:6px}
+  .hint{font-size:12px;color:var(--muted);font-weight:400;margin-top:2px}
+  input[type="date"],input[type="text"],select,textarea{width:100%;border:1px solid var(--line);background:var(--surface2);border-radius:12px;padding:12px 13px;color:var(--ink)}
+  textarea{resize:vertical;min-height:72px}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:520px){.row2{grid-template-columns:1fr}}
+  .hunter-add{display:flex;gap:8px}
+  .hunter-add input{flex:1}
+  .btn{border:0;border-radius:12px;padding:12px 16px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+  .btn-primary{background:var(--brass);color:white}
+  .btn-green{background:var(--green);color:#FFF8E6}
+  @media(prefers-color-scheme:dark){.btn-green{background:#2F5D43;color:white}}
+  .btn-ghost{background:var(--surface2);border:1px solid var(--line);color:var(--ink)}
+  .btn:disabled{opacity:.55;cursor:not-allowed}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .chip{display:inline-flex;align-items:center;gap:8px;background:var(--chip);border:1px solid var(--line);padding:7px 8px 7px 10px;border-radius:999px;font-weight:700;font-size:14px}
+  .chip button{width:28px;height:28px;min-height:28px;border-radius:50%;border:0;background:rgba(0,0,0,.08);cursor:pointer;line-height:1}
+  .quick{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .quick button{border:1px dashed var(--line);background:transparent;padding:7px 10px;border-radius:999px;font-size:13px;cursor:pointer;color:var(--muted);font-weight:700}
+  /* Species */
+  .species-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media(max-width:480px){.species-grid{grid-template-columns:1fr}}
+  .sp{border:1px solid var(--line);border-radius:14px;padding:10px;background:var(--surface)}
+  .sp-top{display:flex;justify-content:space-between;gap:8px}
+  .sp-name{font-weight:800;font-size:14px;line-height:1.2}
+  .sp-code{font-size:11px;color:var(--muted);font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+  .stepper{display:flex;align-items:center;gap:6px;margin-top:8px}
+  .stepper button{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--surface2);font-size:20px;font-weight:900;cursor:pointer;display:grid;place-items:center}
+  .stepper button:active{transform:scale(.96)}
+  .count{flex:1;text-align:center;font-size:22px;font-weight:900;font-family:Georgia,serif}
+  .count.zero{color:var(--muted);opacity:.55}
+  .limit-bar{height:10px;background:var(--surface2);border-radius:999px;overflow:hidden;border:1px solid var(--line)}
+  .limit-fill{height:100%;background:linear-gradient(90deg,var(--moss),var(--brass));transition:width .25s}
+  .limit-row{display:flex;justify-content:space-between;font-size:13px;font-weight:700}
+  /* Photo */
+  .photo-pick{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .photo-pick input[type="file"]{display:none}
+  .photo-preview{margin-top:10px;display:none}
+  .photo-preview img{width:100%;border-radius:12px;border:1px solid var(--line);display:block;max-height:300px;object-fit:cover}
+  .status{font-size:13px;color:var(--muted);text-align:center;min-height:18px;margin:0}
+  .status.error{color:var(--danger);font-weight:700}
+  /* Hunts */
+  .hunt-list{padding:6px 14px 14px;display:grid;gap:12px}
+  .hunt{border:1px solid var(--line);border-radius:16px;padding:14px;background:var(--surface)}
+  .hunt-photo{width:100%;border-radius:12px;margin-bottom:10px;display:block;max-height:260px;object-fit:cover;border:1px solid var(--line)}
+  .hunt-top{display:flex;justify-content:space-between;gap:12px}
+  .hunt-date{font-weight:900;font-family:Georgia,serif;font-size:17px;line-height:1.1}
+  .hunt-loc{color:var(--muted);font-size:13px}
+  .total-bubble{text-align:center;background:var(--green);color:#FFF8E6;border-radius:14px;padding:8px 12px;min-width:68px}
+  @media(prefers-color-scheme:dark){.total-bubble{background:#24382B}}
+  .total-bubble b{font-size:24px;line-height:1;display:block}
+  .total-bubble span{font-size:10px;letter-spacing:.1em;text-transform:uppercase;opacity:.8;font-weight:800}
+  .avatars{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+  .avatar{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:700;background:var(--surface2);border:1px solid var(--line);padding:5px 9px 5px 5px;border-radius:999px}
+  .avatar i{width:26px;height:26px;border-radius:50%;background:var(--brass);color:white;display:grid;place-items:center;font-style:normal;font-size:11px;font-weight:900}
+  .tags{display:flex;flex-wrap:wrap;gap:6px}
+  .tag{font-size:12.5px;font-weight:700;background:var(--chip);padding:6px 8px;border-radius:999px}
+  .tag b{color:var(--brass)}
+  .hunt-foot{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);font-size:13px;color:var(--muted)}
+  /* Chart */
+  .bars{padding:16px 18px 18px;display:grid;gap:11px}
+  .bar-row{display:grid;grid-template-columns:130px 1fr 28px;gap:10px;align-items:center;font-size:13px}
+  @media(max-width:520px){.bar-row{grid-template-columns:102px 1fr 28px}}
+  .bar-track{height:12px;background:var(--surface2);border-radius:999px;overflow:hidden}
+  .bar-fill{height:100%;border-radius:999px;background:var(--green2)}
+  .bar-fill.alt{background:var(--brass)}
+  .bar-fill.teal{background:var(--teal)}
+  .flow{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
+  @media(max-width:700px){.flow{grid-template-columns:1fr}}
+  .flow div{background:var(--ink);color:var(--bg);border-radius:14px;padding:14px}
+  .flow b{display:block;font-family:Georgia,serif;font-size:18px}
+  .flow span{font-size:13px;opacity:.85}
+  .toast{position:fixed;left:50%;transform:translateX(-50%) translateY(20px);bottom:18px;background:#16241C;color:#FFF8E6;padding:13px 16px;border-radius:999px;font-weight:800;box-shadow:0 10px 30px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:.25s;z-index:50;max-width:92vw;text-align:center}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  footer{margin-top:28px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <!-- HERO -->
+  <header class="hero">
+    <div class="hero-top">
+      <div>
+        <div class="eyebrow">🦆 Eunice • Acadiana • Mississippi Flyway</div>
+        <h1>Louisiana<br><span>Harvest Tracker</span></h1>
+        <p>Log every hunt in under a minute — who was in the blind, where you hunted, and exactly how many of each duck you brought home.</p>
+      </div>
+      <div class="season-pill">
+        <span style="font-weight:800;font-size:13px">SEASON</span>
+        <select id="seasonSelect" aria-label="Season">
+          <option value="2026-27">2026–27</option><option value="2025-26">2025–26</option><option value="teal-2026">Teal Season 2026</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="hero-art" aria-hidden="true">
+      <svg viewBox="0 0 1200 140" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+        <path d="M0 95 Q200 75 400 90 T800 85 T1200 92 L1200 140 L0 140 Z" fill="#0F2318" opacity=".55"/>
+        <path d="M0 108 Q250 95 500 105 T1000 102 L1200 106 L1200 140 L0 140 Z" fill="#0A1A12"/>
+        <!-- reeds -->
+        <g stroke="#0A1A12" stroke-width="3" fill="none" opacity=".9"><path d="M40 140 Q45 80 35 55"/><path d="M70 140 Q75 85 85 60"/><path d="M1080 140 Q1075 80 1090 50"/><path d="M1120 140 Q1130 90 1115 65"/><path d="M180 140 Q185 95 175 75"/><path d="M1020 140 Q1015 95 1030 70"/></g>
+        <!-- ducks silhouette -->
+        <g fill="#0E1F16"><path d="M520 28 l14-6 6 6-8 2-4 6-3-6z"/><path d="M580 18 l16-7 7 7-9 2-5 7-3-7z"/><path d="M640 32 l13-5 5 5-7 2-4 5-2-5z"/><path d="M470 42 l11-4 4 4-6 2-3 4-2-4z"/></g>
+        <circle cx="960" cy="38" r="26" fill="#E8A33D" opacity=".9"/>
+      </svg>
+    </div>
+
+    <div class="hero-stats">
+      <div class="hstat"><span>Total Birds</span><b id="statTotal">0</b><small id="statTotalSub">this season</small></div>
+      <div class="hstat"><span>Hunts Logged</span><b id="statHunts">0</b><small>days in the blind</small></div>
+      <div class="hstat"><span>Avg / Hunt</span><b id="statAvg">0</b><small>birds per outing</small></div>
+      <div class="hstat"><span>Top Species</span><b id="statTop" style="font-size:20px;line-height:1.1;padding-top:4px">—</b><small id="statTopSub">most harvested</small></div>
+    </div>
+  </header>
+
+  <div class="toolbar" role="tablist" aria-label="Views">
+    <button class="tab active" onclick="scrollToId('log')">+ Log a Hunt</button>
+    <button class="tab" onclick="scrollToId('history')">Hunt History</button>
+    <button class="tab" onclick="scrollToId('species')">Season by Species</button>
+  </div>
+
+  <div class="grid">
+    <!-- FORM -->
+    <section class="card" id="log">
+      <div class="card-head">
+        <div><h2>Log a hunt</h2><p>Tap + / − for each species. Totals and limits update live.</p></div>
+        <span class="badge">New Entry</span>
+      </div>
+      <form class="form" id="huntForm">
+        <div class="row2">
+          <div><label for="date">Date of hunt *</label><input type="date" id="date" required></div>
+          <div><label for="timeOfDay">Shoot time</label><select id="timeOfDay"><option>Morning — sunrise</option><option>Afternoon</option><option>All day</option></select></div>
+        </div>
+
+        <div class="row2">
+          <div><label for="location">Location / Blind</label><input type="text" id="location" placeholder="e.g. Eunice — Rice Field, Blind 2"></div>
+          <div><label for="zone">Zone</label><select id="zone"><option>West Zone</option><option>East Zone</option><option>Coastal Zone</option></select></div>
+        </div>
+
+        <div>
+          <label>Who hunted? *</label>
+          <div class="hunter-add">
+            <input type="text" id="hunterInput" placeholder="Add a name — e.g. Doug Summerlin">
+            <button type="button" class="btn btn-green" id="addHunterBtn">Add</button>
+          </div>
+          <div class="quick"><span style="font-size:12px;font-weight:800;align-self:center">QUICK ADD:</span>
+            <button type="button" data-quick="Ian Oliver">Ian Oliver</button>
+            <button type="button" data-quick="Doug Summerlin">Doug Summerlin</button>
+            <button type="button" data-quick="Joseph Oliver">Joseph Oliver</button>
+          </div>
+          <div class="chips" id="hunterChips"></div>
+          <div class="hint">Tap × to remove someone. At least one hunter is needed to save.</div>
+        </div>
+
+        <div>
+          <label style="margin-bottom:8px">Ducks harvested — by species</label>
+          <div class="species-grid" id="speciesGrid"></div>
+        </div>
+
+        <div>
+          <div class="limit-row"><span id="limitText">0 birds • 0 hunters</span><span id="limitPct">Limit: 6 / hunter / day</span></div>
+          <div class="limit-bar" style="margin-top:8px"><div class="limit-fill" id="limitFill" style="width:0%"></div></div>
+          <div class="hint" id="limitHint">Add hunters to see the group limit.</div>
+        </div>
+
+        <div>
+          <label>Hunt photo (optional)</label>
+          <div class="photo-pick">
+            <button type="button" class="btn btn-ghost" id="photoBtn">📸 Add a photo</button>
+            <span class="hint" id="photoName">No photo yet — JPG or PNG, up to 5 MB.</span>
+          </div>
+          <input type="file" id="photoInput" accept="image/*" capture="environment">
+          <div class="photo-preview" id="photoPreview">
+            <img id="photoImg" alt="Hunt photo preview">
+            <div style="margin-top:6px"><button type="button" class="btn btn-ghost" id="photoRemoveBtn">Remove photo</button></div>
+          </div>
+        </div>
+
+        <div><label for="notes">Notes (optional)</label><textarea id="notes" placeholder="Wind, decoys, dog work, banded bird, who shot what…"></textarea></div>
+
+        <p class="status" id="saveStatus"></p>
+        <button type="submit" class="btn btn-primary" id="saveBtn" style="width:100%;font-size:16px;padding:15px">Save Hunt to Log →</button>
+        <button type="button" class="btn btn-ghost" id="resetBtn" style="width:100%">Clear counts</button>
+      </form>
+    </section>
+
+    <!-- RIGHT COLUMN -->
+    <div style="display:grid;gap:18px">
+      <section class="card" id="history">
+        <div class="card-head"><div><h2>Hunt history</h2><p id="historySub">Most recent first</p></div><span class="badge" id="historyBadge">0 hunts</span></div>
+        <div class="hunt-list" id="huntList"><p style="padding:12px;color:var(--muted)">Loading hunts…</p></div>
+      </section>
+
+      <section class="card" id="species">
+        <div class="card-head"><div><h2>Season by species</h2><p>Where your birds are coming from this year.</p></div><span class="badge" id="seasonBadge">2026–27</span></div>
+        <div class="bars" id="speciesBars"></div>
+        <div style="padding:0 18px 18px">
+          <div class="flow">
+            <div><b>1. In the blind</b><span>Tap counts as you pick up birds — no typing numbers in gloves.</span></div>
+            <div><b>2. At the truck</b><span>Snap the tailgate photo and add it with the hunt.</span></div>
+            <div><b>3. At season's end</b><span>See totals by hunter, blind, and species in one view.</span></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><div><h2>Hunter leaderboard</h2><p>Days hunted — friendly bragging rights only.</p></div></div>
+        <div class="bars" id="leaderboard"></div>
+      </section>
+    </div>
+  </div>
+
+  <footer><span>Louisiana Harvest Tracker — live, hunts save to Supabase</span><span>Photos live in the hunt-photos bucket</span></footer>
+</div>
+
+<div class="toast" id="toast">Hunt saved ✓</div>
+
+<script>
+// CONFIGURATION — public client keys (same pattern as Mana Radar)
+const SUPABASE_URL = "https://wmqvzljpaydydidnvvbe.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndtcXZ6bGpwYXlkeWRpZG52dmJlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3Mzc5OTksImV4cCI6MjExMTMxMzk5OX0.B8KptWycqMl8wIMJlLtStDoM1FRfketxkmm6mKzmcmU";
+const PHOTO_BUCKET = "hunt-photos";
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+
+const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+const SPECIES = [
+  {id:'mallard', name:'Mallard', code:'MALL', color:''},
+  {id:'wood', name:'Wood Duck', code:'WOOD', color:'alt'},
+  {id:'bwteal', name:'Blue-winged Teal', code:'BW Teal', color:'teal'},
+  {id:'gwteal', name:'Green-winged Teal', code:'GW Teal', color:'teal'},
+  {id:'gadwall', name:'Gadwall', code:'GAD', color:''},
+  {id:'wigeon', name:'American Wigeon', code:'WIG', color:''},
+  {id:'pintail', name:'Northern Pintail', code:'PIN', color:'alt'},
+  {id:'shoveler', name:'Northern Shoveler', code:'Spoonbill', color:'alt'},
+  {id:'mottled', name:'Mottled Duck', code:'MOTT', color:''},
+  {id:'scaup', name:'Scaup', code:'SCAUP', color:'teal'},
+  {id:'ringneck', name:'Ring-necked Duck', code:'RING', color:''},
+  {id:'other', name:'Other Duck', code:'OTHER', color:''},
+];
+
+// Season ranges (inclusive). Regular seasons run roughly Sep–Mar; teal is September.
+const SEASONS = {
+  '2026-27': {label:'2026–27', start:'2026-09-01', end:'2027-03-31'},
+  '2025-26': {label:'2025–26', start:'2025-09-01', end:'2026-03-31'},
+  'teal-2026': {label:'Teal Season 2026', start:'2026-09-01', end:'2026-09-30'},
+};
+
+let hunters = [];
+let counts = {}; SPECIES.forEach(s=>counts[s.id]=0);
+let allHunts = [];   // every hunt from the database, newest first
+let saving = false;
+
+function escapeHTML(str){
+  return String(str ?? '').replace(/[&<>'"]/g, tag => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[tag] || tag));
+}
+function totalOf(c){ return Object.values(c).reduce((a,b)=>a+(b||0),0) }
+function fmtDate(iso){ try{ const d=new Date(iso+'T12:00:00'); return d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'}) }catch(e){ return iso } }
+function initials(n){ return n.split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase() }
+function scrollToId(id){ document.getElementById(id).scrollIntoView({behavior:'smooth',block:'start'}) }
+function setStatus(msg, isError){
+  const el = document.getElementById('saveStatus');
+  el.textContent = msg || '';
+  el.classList.toggle('error', !!isError);
+}
+function showToast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2600); }
+function uuid(){
+  if (crypto && crypto.randomUUID) return crypto.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+    const r = Math.random()*16|0, v = c==='x' ? r : (r&0x3|0x8);
+    return v.toString(16);
+  });
+}
+function currentSeasonKey(){ return document.getElementById('seasonSelect').value; }
+function huntsInSeason(){
+  const s = SEASONS[currentSeasonKey()];
+  if (!s) return allHunts;
+  return allHunts.filter(h => h.date >= s.start && h.date <= s.end);
+}
+
+function renderSpeciesGrid(){
+  const grid=document.getElementById('speciesGrid');
+  grid.innerHTML=SPECIES.map(s=>`
+    <div class="sp">
+      <div class="sp-top"><div><div class="sp-name">${s.name}</div><div class="sp-code">${s.code}</div></div></div>
+      <div class="stepper">
+        <button type="button" aria-label="Decrease ${s.name}" onclick="changeCount('${s.id}',-1)">−</button>
+        <div class="count ${counts[s.id]===0?'zero':''}" id="count-${s.id}">${counts[s.id]}</div>
+        <button type="button" aria-label="Increase ${s.name}" onclick="changeCount('${s.id}',1)">+</button>
+      </div>
+    </div>`).join('');
+  updateLimit();
+}
+function changeCount(id,delta){ counts[id]=Math.max(0,(counts[id]||0)+delta); const el=document.getElementById('count-'+id); if(el){ el.textContent=counts[id]; el.classList.toggle('zero',counts[id]===0);} updateLimit(); }
+function updateLimit(){
+  const total=totalOf(counts); const limit=hunters.length*6;
+  document.getElementById('limitText').textContent = `${total} bird${total===1?'':'s'} • ${hunters.length} hunter${hunters.length===1?'':'s'}`;
+  document.getElementById('limitPct').textContent = limit? `${total} / ${limit} group limit` : 'Limit: 6 / hunter / day';
+  const pct= limit? Math.min(100, Math.round(total/limit*100)) : 0;
+  document.getElementById('limitFill').style.width=pct+'%';
+  document.getElementById('limitHint').textContent = !hunters.length ? 'Add hunters to see the group limit.' : total>limit ? '⚠️ Over the group daily limit — double-check counts by hunter.' : total===limit && limit>0 ? 'Right at the group limit — nice shooting.' : `${limit-total} birds under the group limit. Per-hunter species limits still apply.`;
+}
+function renderHunters(){
+  const box=document.getElementById('hunterChips');
+  box.innerHTML= hunters.length? hunters.map((h,i)=>`<span class="chip">${escapeHTML(h)}<button type="button" aria-label="Remove ${escapeHTML(h)}" onclick="removeHunter(${i})">×</button></span>`).join('') : '<span style="color:var(--muted);font-size:13px">No hunters added yet</span>';
+  updateLimit();
+}
+function removeHunter(i){ hunters.splice(i,1); renderHunters(); }
+function addHunter(name){ const n=(name||'').trim(); if(!n) return; if(hunters.some(h=>h.toLowerCase()===n.toLowerCase())){ showToast('Already added: '+n); return; } hunters.push(n); renderHunters(); document.getElementById('hunterInput').value=''; }
+
+document.getElementById('addHunterBtn').addEventListener('click',()=>addHunter(document.getElementById('hunterInput').value));
+document.getElementById('hunterInput').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); addHunter(e.target.value);} });
+document.querySelectorAll('[data-quick]').forEach(b=>b.addEventListener('click',()=>addHunter(b.dataset.quick)));
+document.getElementById('resetBtn').addEventListener('click',()=>{ SPECIES.forEach(s=>counts[s.id]=0); renderSpeciesGrid(); });
+document.getElementById('seasonSelect').addEventListener('change',()=>{
+  document.getElementById('seasonBadge').textContent = SEASONS[currentSeasonKey()].label;
+  renderAll();
+});
+
+// ---- Photo picker ----
+const photoInput = document.getElementById('photoInput');
+document.getElementById('photoBtn').addEventListener('click',()=>photoInput.click());
+photoInput.addEventListener('change',()=>{
+  const file = photoInput.files[0];
+  const preview = document.getElementById('photoPreview');
+  if (!file){ preview.style.display='none'; document.getElementById('photoName').textContent='No photo yet — JPG or PNG, up to 5 MB.'; return; }
+  if (!file.type.startsWith('image/')){ setStatus('That file is not an image — pick a JPG or PNG.', true); photoInput.value=''; preview.style.display='none'; return; }
+  if (file.size > MAX_PHOTO_BYTES){ setStatus('Photo must be under 5 MB.', true); photoInput.value=''; preview.style.display='none'; return; }
+  setStatus('');
+  document.getElementById('photoName').textContent = file.name + ' (' + (file.size/1024/1024).toFixed(1) + ' MB)';
+  const reader = new FileReader();
+  reader.onload = e => { document.getElementById('photoImg').src = e.target.result; preview.style.display='block'; };
+  reader.readAsDataURL(file);
+});
+document.getElementById('photoRemoveBtn').addEventListener('click',()=>{
+  photoInput.value='';
+  document.getElementById('photoPreview').style.display='none';
+  document.getElementById('photoName').textContent='No photo yet — JPG or PNG, up to 5 MB.';
+});
+
+// ---- Load from Supabase ----
+async function loadHunts(){
+  try{
+    const { data: h, error } = await supabaseClient
+      .from('hunts')
+      .select('*')
+      .order('hunt_date', {ascending:false})
+      .order('created_at', {ascending:false});
+    if (error) throw error;
+    let parts = [], specs = [];
+    const ids = (h||[]).map(x=>x.id);
+    if (ids.length){
+      const pRes = await supabaseClient.from('hunt_participants').select('hunt_id,hunter_name').in('hunt_id', ids);
+      const sRes = await supabaseClient.from('hunt_species').select('hunt_id,species,count').in('hunt_id', ids);
+      if (pRes.error) throw pRes.error;
+      if (sRes.error) throw sRes.error;
+      parts = pRes.data || []; specs = sRes.data || [];
+    }
+    allHunts = (h||[]).map(row => ({
+      id: row.id,
+      date: row.hunt_date,
+      location: row.location,
+      zone: row.zone,
+      time: row.time_of_day,
+      notes: row.notes,
+      photo_url: row.photo_url,
+      hunters: parts.filter(p=>p.hunt_id===row.id).map(p=>p.hunter_name),
+      counts: Object.fromEntries(specs.filter(s=>s.hunt_id===row.id).map(s=>[s.species, s.count]))
+    }));
+    renderAll();
+  }catch(err){
+    console.error('Load error:', err);
+    document.getElementById('huntList').innerHTML = '<p style="padding:12px;color:var(--danger)">Could not load hunts — check your connection and refresh the page.</p>';
+  }
+}
+
+function renderAll(){
+  const hunts = huntsInSeason();
+  const agg={}; SPECIES.forEach(s=>agg[s.id]=0);
+  hunts.forEach(h=>{ for(const k in h.counts) agg[k]=(agg[k]||0)+h.counts[k]; });
+  // Stats
+  const total=hunts.reduce((a,h)=>a+totalOf(h.counts),0);
+  document.getElementById('statTotal').textContent=total;
+  document.getElementById('statHunts').textContent=hunts.length;
+  document.getElementById('statAvg').textContent= hunts.length? (total/hunts.length).toFixed(1) : '0';
+  const top=SPECIES.map(s=>({s,v:agg[s.id]||0})).sort((a,b)=>b.v-a.v)[0];
+  document.getElementById('statTop').textContent= top && top.v? top.s.name : '—';
+  document.getElementById('statTopSub').textContent= top && top.v? `${top.v} birds this season` : 'most harvested';
+  document.getElementById('historyBadge').textContent=`${hunts.length} hunt${hunts.length===1?'':'s'}`;
+  // Hunt list
+  const list=document.getElementById('huntList');
+  if(!hunts.length){ list.innerHTML='<p style="padding:12px;color:var(--muted)">No hunts yet this season — log your first one on the left.</p>'; }
+  else{
+    list.innerHTML=hunts.map(h=>{
+      const tot=totalOf(h.counts);
+      const tags=SPECIES.filter(s=>(h.counts[s.id]||0)>0).map(s=>`<span class="tag"><b>${h.counts[s.id]}×</b> ${s.name}</span>`).join('');
+      const av=h.hunters.map(n=>`<span class="avatar"><i>${escapeHTML(initials(n))}</i>${escapeHTML(n)}</span>`).join('');
+      const photo = h.photo_url ? `<img class="hunt-photo" src="${escapeHTML(h.photo_url)}" alt="Hunt photo" loading="lazy">` : '';
+      const perHunter = h.hunters.length ? (tot/h.hunters.length).toFixed(1) + ' / hunter' : '';
+      return `<article class="hunt">
+        ${photo}
+        <div class="hunt-top"><div><div class="hunt-date">${fmtDate(h.date)}</div><div class="hunt-loc">${escapeHTML(h.location)||'No location'}${h.zone?' • '+escapeHTML(h.zone):''}${h.time?' • '+escapeHTML(h.time):''}</div></div><div class="total-bubble"><b>${tot}</b><span>Birds</span></div></div>
+        <div class="avatars">${av}</div>
+        <div class="tags">${tags||'<span class="tag">No birds recorded</span>'}</div>
+        ${h.notes?`<p style="margin:10px 0 0;font-size:13.5px;color:var(--muted)">${escapeHTML(h.notes)}</p>`:''}
+        <div class="hunt-foot"><span>${h.hunters.length} hunter${h.hunters.length===1?'':'s'}${perHunter?' • '+perHunter:''}</span></div>
+      </article>`;
+    }).join('');
+  }
+  // Species bars
+  const max=Math.max(1,...Object.values(agg));
+  const sorted=SPECIES.map(s=>({s,v:agg[s.id]||0})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
+  document.getElementById('speciesBars').innerHTML= sorted.length? sorted.map(({s,v})=>`<div class="bar-row"><span style="font-weight:700">${s.name}</span><div class="bar-track"><div class="bar-fill ${s.color}" style="width:${Math.round(v/max*100)}%"></div></div><b>${v}</b></div>`).join('') : '<p style="color:var(--muted)">No birds yet.</p>';
+  // Leaderboard by days hunted
+  const days={}; hunts.forEach(h=>h.hunters.forEach(n=>days[n]=(days[n]||0)+1));
+  const leaders=Object.entries(days).sort((a,b)=>b[1]-a[1]);
+  const lmax=Math.max(1,...leaders.map(x=>x[1]));
+  document.getElementById('leaderboard').innerHTML= leaders.length? leaders.map(([n,v])=>`<div class="bar-row"><span style="font-weight:700">${escapeHTML(n)}</span><div class="bar-track"><div class="bar-fill alt" style="width:${Math.round(v/lmax*100)}%"></div></div><b>${v}d</b></div>`).join('') : '<p style="color:var(--muted)">No hunters yet.</p>';
+}
+
+// ---- Save a hunt: photo first, then hunt + participants + species ----
+document.getElementById('huntForm').addEventListener('submit', async e=>{
+  e.preventDefault();
+  if (saving) return;
+  if(!hunters.length){ showToast('Add at least one hunter first'); return; }
+  const total=totalOf(counts);
+  if(total===0){ showToast('Add at least one duck count'); return; }
+  const dateVal = document.getElementById('date').value;
+  if(!dateVal){ showToast('Pick a date first'); return; }
+
+  saving = true;
+  document.getElementById('saveBtn').disabled = true;
+  try{
+    let photoUrl = null;
+    const file = photoInput.files[0];
+    if (file){
+      if (!file.type.startsWith('image/')){ setStatus('That file is not an image — pick a JPG or PNG.', true); return; }
+      if (file.size > MAX_PHOTO_BYTES){ setStatus('Photo must be under 5 MB.', true); return; }
+      setStatus('Uploading photo…');
+      const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-60) || 'photo.jpg';
+      const path = `hunts/${uuid()}/${Date.now()}-${cleanName}`;
+      const { error: upErr } = await supabaseClient.storage.from(PHOTO_BUCKET).upload(path, file, { contentType: file.type, upsert: false });
+      if (upErr){ setStatus('Photo upload failed: ' + upErr.message, true); return; }
+      photoUrl = supabaseClient.storage.from(PHOTO_BUCKET).getPublicUrl(path).data.publicUrl;
+    }
+
+    setStatus('Saving hunt…');
+    const { data: huntRow, error: hErr } = await supabaseClient
+      .from('hunts')
+      .insert([{
+        hunt_date: dateVal,
+        location: document.getElementById('location').value.trim() || null,
+        time_of_day: document.getElementById('timeOfDay').value,
+        zone: document.getElementById('zone').value,
+        notes: document.getElementById('notes').value.trim() || null,
+        photo_url: photoUrl
+      }])
+      .select('id')
+      .single();
+    if (hErr){ setStatus('Could not save hunt: ' + hErr.message, true); return; }
+    const huntId = huntRow.id;
+
+    const { error: pErr } = await supabaseClient
+      .from('hunt_participants')
+      .insert(hunters.map(name => ({ hunt_id: huntId, hunter_name: name })));
+    if (pErr){ setStatus('Hunt saved, but hunters did not save: ' + pErr.message, true); }
+
+    const speciesRows = SPECIES.filter(s => counts[s.id] > 0)
+      .map(s => ({ hunt_id: huntId, species: s.id, count: counts[s.id] }));
+    if (speciesRows.length){
+      const { error: sErr } = await supabaseClient.from('hunt_species').insert(speciesRows);
+      if (sErr){ setStatus('Hunt saved, but species counts did not save: ' + sErr.message, true); }
+    }
+
+    // Success — reload from the database and reset the form
+    await loadHunts();
+    setStatus('');
+    showToast(`Saved — ${total} birds on ${fmtDate(dateVal)} ✓`);
+    hunters = []; SPECIES.forEach(s=>counts[s.id]=0);
+    document.getElementById('huntForm').reset();
+    setToday();
+    document.getElementById('photoPreview').style.display='none';
+    document.getElementById('photoName').textContent='No photo yet — JPG or PNG, up to 5 MB.';
+    renderSpeciesGrid(); renderHunters();
+    scrollToId('history');
+  }catch(err){
+    console.error('Save error:', err);
+    setStatus('Something went wrong saving: ' + (err.message || err), true);
+  }finally{
+    saving = false;
+    document.getElementById('saveBtn').disabled = false;
+  }
+});
+
+function setToday(){
+  const t = new Date();
+  const iso = t.getFullYear() + '-' + String(t.getMonth()+1).padStart(2,'0') + '-' + String(t.getDate()).padStart(2,'0');
+  document.getElementById('date').value = iso;
+}
+
+setToday();
+renderSpeciesGrid(); renderHunters();
+loadHunts();
+</script>
+</body>
+</html>
