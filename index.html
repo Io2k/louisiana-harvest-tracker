@@ -375,32 +375,29 @@
       </form>
     </section>
 
-    <!-- RIGHT COLUMN -->
-    <div style="display:grid;gap:16px">
-      <section class="card" id="history">
-        <div class="card-head"><div><h2>Hunt history</h2><p id="historySub">Most recent first</p></div><span class="badge" id="historyBadge">0 hunts</span></div>
-        <div class="export-bar" id="exportBar">
-          <select id="exportScope" aria-label="Export scope">
-            <option value="group">Whole group log</option>
-            <option value="mine">My hunts</option>
-          </select>
-          <button type="button" class="btn btn-ghost" id="exportCsvBtn">Export CSV</button>
-          <button type="button" class="btn btn-ghost" id="exportJsonBtn">Export JSON</button>
-          <button type="button" class="btn btn-green" id="bookBtn">📖 Make the season book</button>
-        </div>
-        <div class="hunt-list" id="huntList"><p style="padding:12px;color:var(--muted)">Loading hunts…</p></div>
-      </section>
+    <section class="card" id="history">
+      <div class="card-head"><div><h2>Hunt history</h2><p id="historySub">Most recent first</p></div><span class="badge" id="historyBadge">0 hunts</span></div>
+      <div class="export-bar" id="exportBar">
+        <select id="exportScope" aria-label="Export scope">
+          <option value="group">Whole group log</option>
+          <option value="mine">My hunts</option>
+        </select>
+        <button type="button" class="btn btn-ghost" id="exportCsvBtn">Export CSV</button>
+        <button type="button" class="btn btn-ghost" id="exportJsonBtn">Export JSON</button>
+        <button type="button" class="btn btn-green" id="bookBtn">📖 Make the season book</button>
+      </div>
+      <div class="hunt-list" id="huntList"><p style="padding:12px;color:var(--muted)">Loading hunts…</p></div>
+    </section>
 
-      <section class="card" id="species">
-        <div class="card-head"><div><h2>Season by species</h2><p>Where your birds are coming from this year.</p></div><span class="badge" id="seasonBadge">2026–27</span></div>
-        <div class="bars" id="speciesBars"></div>
-      </section>
+    <section class="card" id="species">
+      <div class="card-head"><div><h2>Season by species</h2><p>Where your birds are coming from this year.</p></div><span class="badge" id="seasonBadge">2026–27</span></div>
+      <div class="bars" id="speciesBars"></div>
+    </section>
 
-      <section class="card" id="leaderboardCard">
-        <div class="card-head"><div><h2>Hunter leaderboard</h2><p>Days hunted — friendly bragging rights only.</p></div></div>
-        <div class="bars" id="leaderboard"></div>
-      </section>
-    </div>
+    <section class="card" id="leaderboardCard">
+      <div class="card-head"><div><h2>Hunter leaderboard</h2><p>Days hunted — friendly bragging rights only.</p></div></div>
+      <div class="bars" id="leaderboard"></div>
+    </section>
   </div>
 
   <footer><span>Louisiana Harvest Tracker — live, hunts save to Supabase</span><span>Photos live in the hunt-photos bucket</span></footer>
