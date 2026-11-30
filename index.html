@@ -161,11 +161,6 @@
   .bar-fill{height:100%;border-radius:999px;background:var(--green2)}
   .bar-fill.alt{background:var(--brass)}
   .bar-fill.teal{background:var(--teal)}
-  .flow{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:var(--s3)}
-  @media(max-width:700px){.flow{grid-template-columns:1fr}}
-  .flow div{background:var(--ink);color:var(--bg);border-radius:14px;padding:14px}
-  .flow b{display:block;font-family:Georgia,serif;font-size:18px}
-  .flow span{font-size:13px;opacity:.85}
   .toast{position:fixed;left:50%;transform:translateX(-50%) translateY(20px);bottom:max(18px,env(safe-area-inset-bottom));background:#16241C;color:#FFF8E6;padding:13px 16px;border-radius:999px;font-weight:800;box-shadow:0 10px 30px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:.25s;z-index:50;max-width:92vw;text-align:center}
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
   footer{margin-top:var(--s5);padding-top:var(--s3);border-top:1px solid var(--line);color:var(--muted);font-size:13px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
@@ -392,13 +387,6 @@
       <section class="card" id="species">
         <div class="card-head"><div><h2>Season by species</h2><p>Where your birds are coming from this year.</p></div><span class="badge" id="seasonBadge">2026–27</span></div>
         <div class="bars" id="speciesBars"></div>
-        <div style="padding:0 18px 18px">
-          <div class="flow">
-            <div><b>1. In the blind</b><span>Tap counts as you pick up birds — no typing numbers in gloves.</span></div>
-            <div><b>2. At the truck</b><span>Snap the tailgate photo and add it with the hunt.</span></div>
-            <div><b>3. At season's end</b><span>See totals by hunter, blind, and species in one view.</span></div>
-          </div>
-        </div>
       </section>
 
       <section class="card">
