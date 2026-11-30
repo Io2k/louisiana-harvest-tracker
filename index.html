@@ -98,8 +98,11 @@
   /* Photo */
   .photo-pick{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
   .photo-pick input[type="file"]{display:none}
-  .photo-preview{margin-top:10px;display:none}
-  .photo-preview img{width:100%;border-radius:12px;border:1px solid var(--line);display:block;max-height:300px;object-fit:cover}
+  .photo-thumbs{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+  .photo-thumbs:empty{display:none}
+  .photo-thumb{position:relative;width:104px;height:104px;border-radius:12px;overflow:hidden;border:1px solid var(--line);flex:none}
+  .photo-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .photo-thumb button{position:absolute;top:4px;right:4px;width:26px;height:26px;min-height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:15px;line-height:1;cursor:pointer;display:grid;place-items:center}
   .status{font-size:13px;color:var(--muted);text-align:center;min-height:18px;margin:0}
   .status.error{color:var(--danger);font-weight:700}
   /* Hunts */
@@ -176,6 +179,8 @@
   .book-sub{color:var(--muted);margin:0 0 10px}
   .book-line{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--line);font-weight:700}
   .book-photo{width:100%;border-radius:12px;border:1px solid var(--line);display:block;max-height:420px;object-fit:cover;margin:12px 0}
+  .book-photos{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+  .book-photos .book-photo{margin:0;max-height:280px}
   .book-total{font-family:Georgia,serif;font-size:24px;font-weight:900;margin:10px 0}
   .book-notes{color:var(--muted);font-size:14px}
   .book-cover{text-align:center;padding:48px 30px}
@@ -314,18 +319,15 @@
         </div>
 
         <div>
-          <label>Hunt photo (optional)</label>
+          <label>Hunt photos (optional — up to 3)</label>
           <div class="photo-pick">
             <button type="button" class="btn btn-ghost" id="photoBtn">📸 Take a photo</button>
             <button type="button" class="btn btn-ghost" id="photoFileBtn">🖼 Choose a file</button>
-            <span class="hint" id="photoName">No photo yet — JPG or PNG, up to 5 MB.</span>
+            <span class="hint" id="photoName">No photos yet — JPG or PNG, up to 5 MB each.</span>
           </div>
           <input type="file" id="photoInput" accept="image/*" capture="environment">
-          <input type="file" id="photoFileInput" accept="image/*">
-          <div class="photo-preview" id="photoPreview">
-            <img id="photoImg" alt="Hunt photo preview">
-            <div style="margin-top:6px"><button type="button" class="btn btn-ghost" id="photoRemoveBtn">Remove photo</button></div>
-          </div>
+          <input type="file" id="photoFileInput" accept="image/*" multiple>
+          <div class="photo-thumbs" id="photoThumbs"></div>
         </div>
 
         <div><label for="notes">Notes (optional)</label><textarea id="notes" placeholder="Wind, decoys, dog work, banded bird, who shot what…"></textarea></div>
@@ -411,6 +413,7 @@ const SUPABASE_URL = "https://wmqvzljpaydydidnvvbe.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndtcXZ6bGpwYXlkeWRpZG52dmJlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3Mzc5OTksImV4cCI6MjExMTMxMzk5OX0.B8KptWycqMl8wIMJlLtStDoM1FRfketxkmm6mKzmcmU";
 const PHOTO_BUCKET = "hunt-photos";
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+const MAX_PHOTOS = 3;
 
 const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -444,7 +447,7 @@ let currentUser = null;      // Supabase Auth user, or null when signed out
 let currentDisplayName = null;
 let profilesById = {};       // user id -> display name
 let editingHuntId = null;    // hunt id being edited, or null for a new hunt
-let editingPhotoUrl = null;  // existing photo kept when editing without a new pick
+let photoItems = [];        // working photo set for the log form: {kind:'url',url} or {kind:'file',file,preview}
 
 function escapeHTML(str){
   return String(str ?? '').replace(/[&<>'"]/g, tag => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[tag] || tag));
@@ -517,32 +520,78 @@ document.getElementById('seasonSelect').addEventListener('change',()=>{
   if(document.body.classList.contains('view-cover')) renderCover();
 });
 
-// ---- Photo picker: camera button opens the camera, file button opens the library/files chooser ----
+// ---- Photo picker: up to 3 photos per hunt ----
+// Camera button opens the camera (one shot), file button opens the
+// library/files chooser (can pick several at once). Picked photos append
+// to photoItems; existing photos (edit mode) are {kind:'url'} items and
+// new picks are {kind:'file'} items with a data-URL thumbnail preview.
 const photoInput = document.getElementById('photoInput');
 const photoFileInput = document.getElementById('photoFileInput');
 document.getElementById('photoBtn').addEventListener('click',()=>photoInput.click());
 document.getElementById('photoFileBtn').addEventListener('click',()=>photoFileInput.click());
-function selectedPhotoFile(){ return photoInput.files[0] || photoFileInput.files[0] || null; }
 function clearPhotoInputs(){ photoInput.value=''; photoFileInput.value=''; }
-function handlePhotoFile(file, otherInput){
-  const preview = document.getElementById('photoPreview');
-  if (!file){ preview.style.display='none'; document.getElementById('photoName').textContent='No photo yet — JPG or PNG, up to 5 MB.'; return; }
-  if (!file.type.startsWith('image/')){ setStatus('That file is not an image — pick a JPG or PNG.', true); clearPhotoInputs(); preview.style.display='none'; return; }
-  if (file.size > MAX_PHOTO_BYTES){ setStatus('Photo must be under 5 MB.', true); clearPhotoInputs(); preview.style.display='none'; return; }
-  setStatus('');
-  if (otherInput) otherInput.value='';
-  document.getElementById('photoName').textContent = file.name + ' (' + (file.size/1024/1024).toFixed(1) + ' MB)';
-  const reader = new FileReader();
-  reader.onload = e => { document.getElementById('photoImg').src = e.target.result; preview.style.display='block'; };
-  reader.readAsDataURL(file);
+function resetPhotoPicker(){ photoItems = []; clearPhotoInputs(); renderPhotoThumbs(); }
+function renderPhotoThumbs(){
+  const box = document.getElementById('photoThumbs');
+  box.innerHTML = photoItems.map((it,i)=>{
+    const src = it.kind === 'url' ? it.url : it.preview;
+    return `<span class="photo-thumb"><img src="${escapeHTML(src)}" alt="Hunt photo ${i+1}"><button type="button" aria-label="Remove photo ${i+1}" onclick="removePhotoItem(${i})">×</button></span>`;
+  }).join('');
+  document.getElementById('photoName').textContent = photoItems.length
+    ? `${photoItems.length} of ${MAX_PHOTOS} photos` + (photoItems.length >= MAX_PHOTOS ? ' — remove one to add another.' : ' — JPG or PNG, up to 5 MB each.')
+    : 'No photos yet — JPG or PNG, up to 5 MB each.';
+  const full = photoItems.length >= MAX_PHOTOS;
+  document.getElementById('photoBtn').disabled = full || !currentUser;
+  document.getElementById('photoFileBtn').disabled = full || !currentUser;
 }
-photoInput.addEventListener('change',()=>handlePhotoFile(photoInput.files[0], photoFileInput));
-photoFileInput.addEventListener('change',()=>handlePhotoFile(photoFileInput.files[0], photoInput));
-document.getElementById('photoRemoveBtn').addEventListener('click',()=>{
-  clearPhotoInputs();
-  document.getElementById('photoPreview').style.display='none';
-  document.getElementById('photoName').textContent='No photo yet — JPG or PNG, up to 5 MB.';
-});
+function removePhotoItem(i){ photoItems.splice(i,1); renderPhotoThumbs(); }
+function readAsDataURL(file){
+  return new Promise((resolve, reject)=>{
+    const reader = new FileReader();
+    reader.onload = e => resolve(e.target.result);
+    reader.onerror = () => reject(new Error('Could not read file'));
+    reader.readAsDataURL(file);
+  });
+}
+async function addPhotoFiles(files){
+  const picked = [...(files||[])];
+  if (!picked.length) return;
+  if (photoItems.length >= MAX_PHOTOS){ setStatus('Already have 3 photos — remove one to add another.', true); return; }
+  let skipped = 0, added = 0, firstSkip = null;
+  for (const file of picked){
+    if (photoItems.length >= MAX_PHOTOS){ skipped++; continue; }
+    if (!file.type.startsWith('image/')){ skipped++; firstSkip = firstSkip || 'type'; continue; }
+    if (file.size > MAX_PHOTO_BYTES){ skipped++; firstSkip = firstSkip || 'size'; continue; }
+    try{
+      const preview = await readAsDataURL(file);
+      photoItems.push({kind:'file', file, preview});
+      added++;
+    }catch(e){ skipped++; firstSkip = firstSkip || 'read'; }
+  }
+  renderPhotoThumbs();
+  if (skipped && !added){
+    setStatus(firstSkip === 'size' ? 'Photo must be under 5 MB.' : 'That file is not an image — pick a JPG or PNG.', true);
+  } else if (skipped){
+    setStatus(`${added} photo${added===1?'':'s'} added — ${skipped} skipped (JPG or PNG, under 5 MB each, up to 3 total).`, true);
+  } else {
+    setStatus('');
+  }
+}
+photoInput.addEventListener('change',()=>{ addPhotoFiles(photoInput.files); photoInput.value=''; });
+photoFileInput.addEventListener('change',()=>{ addPhotoFiles(photoFileInput.files); photoFileInput.value=''; });
+async function uploadPhotoFiles(files, ownerId){
+  const urls = [];
+  for (const file of files){
+    if (!file.type.startsWith('image/')){ setStatus('That file is not an image — pick a JPG or PNG.', true); return null; }
+    if (file.size > MAX_PHOTO_BYTES){ setStatus('Photo must be under 5 MB.', true); return null; }
+    const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-60) || 'photo.jpg';
+    const path = `hunts/${ownerId}/${uuid()}/${Date.now()}-${cleanName}`;
+    const { error: upErr } = await supabaseClient.storage.from(PHOTO_BUCKET).upload(path, file, { contentType: file.type, upsert: false });
+    if (upErr){ setStatus('Photo upload failed: ' + upErr.message, true); return null; }
+    urls.push(supabaseClient.storage.from(PHOTO_BUCKET).getPublicUrl(path).data.publicUrl);
+  }
+  return urls;
+}
 
 // ---- Load from Supabase ----
 async function loadHunts(){
@@ -572,7 +621,7 @@ async function loadHunts(){
       zone: row.zone,
       time: row.time_of_day,
       notes: row.notes,
-      photo_url: row.photo_url,
+      photos: (row.photo_urls && row.photo_urls.length ? row.photo_urls : (row.photo_url ? [row.photo_url] : [])),
       owner_id: row.owner_id || null,
       hunters: parts.filter(p=>p.hunt_id===row.id).map(p=>p.hunter_name),
       participantUserIds: parts.filter(p=>p.hunt_id===row.id).map(p=>p.user_id).filter(Boolean),
@@ -635,29 +684,25 @@ document.getElementById('huntForm').addEventListener('submit', async e=>{
   saving = true;
   document.getElementById('saveBtn').disabled = true;
   try{
-    let photoUrl = null;
-    const file = selectedPhotoFile();
-    if (file){
-      if (!file.type.startsWith('image/')){ setStatus('That file is not an image — pick a JPG or PNG.', true); return; }
-      if (file.size > MAX_PHOTO_BYTES){ setStatus('Photo must be under 5 MB.', true); return; }
-      setStatus('Uploading photo…');
-      const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-60) || 'photo.jpg';
-      const path = `hunts/${currentUser.id}/${uuid()}/${Date.now()}-${cleanName}`;
-      const { error: upErr } = await supabaseClient.storage.from(PHOTO_BUCKET).upload(path, file, { contentType: file.type, upsert: false });
-      if (upErr){ setStatus('Photo upload failed: ' + upErr.message, true); return; }
-      photoUrl = supabaseClient.storage.from(PHOTO_BUCKET).getPublicUrl(path).data.publicUrl;
+    // Upload any newly picked photos; kept photos stay as their URLs.
+    const newFiles = photoItems.filter(it=>it.kind==='file').map(it=>it.file);
+    let photoUrls = photoItems.filter(it=>it.kind==='url').map(it=>it.url);
+    if (newFiles.length){
+      setStatus(`Uploading ${newFiles.length} photo${newFiles.length===1?'':'s'}…`);
+      const uploaded = await uploadPhotoFiles(newFiles, currentUser.id);
+      if (!uploaded) return;
+      photoUrls = photoUrls.concat(uploaded);
     }
 
     // Edit mode: update the hunt and replace its child rows
     if (editingHuntId){
-      const newPhotoUrl = file ? photoUrl : editingPhotoUrl;
       const { error: uErr } = await supabaseClient.from('hunts').update({
         hunt_date: dateVal,
         location: document.getElementById('location').value.trim() || null,
         time_of_day: document.getElementById('timeOfDay').value,
         zone: document.getElementById('zone').value,
         notes: document.getElementById('notes').value.trim() || null,
-        photo_url: newPhotoUrl
+        photo_urls: photoUrls
       }).eq('id', editingHuntId);
       if (uErr){ setStatus('Could not save changes: ' + uErr.message, true); return; }
       await supabaseClient.from('hunt_participants').delete().eq('hunt_id', editingHuntId);
@@ -693,7 +738,7 @@ document.getElementById('huntForm').addEventListener('submit', async e=>{
         time_of_day: document.getElementById('timeOfDay').value,
         zone: document.getElementById('zone').value,
         notes: document.getElementById('notes').value.trim() || null,
-        photo_url: photoUrl
+        photo_urls: photoUrls
       }])
       .select('id')
       .single();
@@ -723,8 +768,7 @@ document.getElementById('huntForm').addEventListener('submit', async e=>{
     hunters = []; SPECIES.forEach(s=>counts[s.id]=0);
     document.getElementById('huntForm').reset();
     setToday();
-    document.getElementById('photoPreview').style.display='none';
-    document.getElementById('photoName').textContent='No photo yet — JPG or PNG, up to 5 MB.';
+    resetPhotoPicker();
     renderSpeciesGrid(); renderHunters();
     scrollToId('history');
   }catch(err){
@@ -818,6 +862,7 @@ function updateAuthUI(){
   document.getElementById('huntForm').querySelectorAll('input, select, textarea, button').forEach(el => {
     el.disabled = !signedIn;
   });
+  renderPhotoThumbs();
 }
 
 document.getElementById('signUpBtn').addEventListener('click', async ()=>{
@@ -866,7 +911,6 @@ function startEdit(huntId){
   const h = allHunts.find(x=>x.id===huntId);
   if(!h || !currentUser || h.owner_id !== currentUser.id) return;
   editingHuntId = huntId;
-  editingPhotoUrl = h.photo_url || null;
   document.getElementById('date').value = h.date;
   document.getElementById('timeOfDay').value = h.time || 'Morning — sunrise';
   document.getElementById('location').value = h.location || '';
@@ -874,15 +918,9 @@ function startEdit(huntId){
   document.getElementById('notes').value = h.notes || '';
   hunters = [...h.hunters]; renderHunters();
   SPECIES.forEach(s=>counts[s.id]=h.counts[s.id]||0); renderSpeciesGrid();
+  photoItems = (h.photos||[]).map(url=>({kind:'url', url}));
   clearPhotoInputs();
-  if(h.photo_url){
-    document.getElementById('photoImg').src = h.photo_url;
-    document.getElementById('photoPreview').style.display = 'block';
-    document.getElementById('photoName').textContent = 'Current photo — pick a new one to replace it.';
-  } else {
-    document.getElementById('photoPreview').style.display = 'none';
-    document.getElementById('photoName').textContent = 'No photo yet — JPG or PNG, up to 5 MB.';
-  }
+  renderPhotoThumbs();
   document.getElementById('saveBtn').textContent = 'Save changes';
   document.getElementById('resetBtn').textContent = 'Cancel edit';
   setStatus('Editing this hunt — save to update it.');
@@ -891,14 +929,12 @@ function startEdit(huntId){
 
 function cancelEdit(){
   editingHuntId = null;
-  editingPhotoUrl = null;
   document.getElementById('saveBtn').textContent = 'Save Hunt to Log →';
   document.getElementById('resetBtn').textContent = 'Clear counts';
   hunters = []; SPECIES.forEach(s=>counts[s.id]=0);
   document.getElementById('huntForm').reset();
   setToday();
-  document.getElementById('photoPreview').style.display = 'none';
-  document.getElementById('photoName').textContent = 'No photo yet — JPG or PNG, up to 5 MB.';
+  resetPhotoPicker();
   setStatus('');
   renderSpeciesGrid(); renderHunters();
 }
@@ -935,11 +971,11 @@ function csvCell(v){
 function exportCSV(){
   const hunts = exportScopeHunts();
   const scope = document.getElementById('exportScope').value;
-  const header = ['Date','Location','Zone','Time of day','Hunters','Notes','Photo URL','Logged by',
+  const header = ['Date','Location','Zone','Time of day','Hunters','Notes','Photo URLs','Logged by',
     ...SPECIES.map(s=>s.name)];
   const rows = hunts.map(h => [
     h.date, h.location || '', h.zone || '', h.time || '',
-    h.hunters.join('; '), h.notes || '', h.photo_url || '',
+    h.hunters.join('; '), h.notes || '', (h.photos||[]).join('; '),
     h.owner_id ? (profilesById[h.owner_id] || '') : '',
     ...SPECIES.map(s => h.counts[s.id] || 0)
   ].map(csvCell).join(','));
@@ -952,7 +988,7 @@ function exportJSON(){
   const scope = document.getElementById('exportScope').value;
   const data = hunts.map(h => ({
     id: h.id, date: h.date, location: h.location, zone: h.zone,
-    time_of_day: h.time, notes: h.notes, photo_url: h.photo_url,
+    time_of_day: h.time, notes: h.notes, photo_urls: (h.photos||[]),
     logged_by: h.owner_id ? (profilesById[h.owner_id] || null) : null,
     owner_id: h.owner_id || null,
     participants: h.hunters,
@@ -988,7 +1024,7 @@ function bookCoverHTML(hunts, season, total, top, best){
     <div class="eyebrow">🦆 Louisiana • Mississippi Flyway</div>
     <h1>Louisiana<br>Harvest Tracker</h1>
     <div class="book-season">${escapeHTML(season.label)} Season</div>
-    ${best && best.photo_url ? `<img class="book-cover-photo" src="${escapeHTML(best.photo_url)}" alt="Best hunt photo" loading="eager">` : ''}
+    ${best && best.photos && best.photos[0] ? `<img class="book-cover-photo" src="${escapeHTML(best.photos[0])}" alt="Best hunt photo" loading="eager">` : ''}
     <div class="book-cover-stats"><b>${total}</b> birds &nbsp;•&nbsp; <b>${hunts.length}</b> hunt${hunts.length===1?'':'s'} &nbsp;•&nbsp; <b>${top && top.v ? top.s.name : '—'}</b></div>
     <div class="book-cover-dates">${escapeHTML(dateRange)}</div>
   </section>`;
@@ -1024,7 +1060,7 @@ function renderBook(){
     pages.push(`<section class="book-page">
       <h2>${fmtDate(h.date)}</h2>
       <p class="book-sub">${escapeHTML(h.location)||'No location'}${h.zone?' • '+escapeHTML(h.zone):''}${h.time?' • '+escapeHTML(h.time):''}</p>
-      ${h.photo_url ? `<img class="book-photo" src="${escapeHTML(h.photo_url)}" alt="Hunt photo" loading="eager">` : ''}
+      ${(h.photos||[]).length ? `<img class="book-photo" src="${escapeHTML(h.photos[0])}" alt="Hunt photo" loading="eager">` : ''}${(h.photos||[]).length > 1 ? `<div class="book-photos">${h.photos.slice(1).map(u=>`<img class="book-photo" src="${escapeHTML(u)}" alt="Hunt photo" loading="eager">`).join('')}</div>` : ''}
       <div class="book-total">${tot} bird${tot===1?'':'s'}</div>
       <p><b>Hunters:</b> ${escapeHTML(h.hunters.join(', ')) || '—'}</p>
       <div class="tags">${tags||'<span class="tag">No birds recorded</span>'}</div>
