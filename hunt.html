@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Hunt — Louisiana Harvest Tracker</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --bg:#F6F1E6; --bg2:#EDE6D6; --surface:#FFFEF9; --surface2:#F3EEDF;
+    --ink:#1C2B22; --muted:#6B7A6E; --line:#DDD3BB;
+    --green:#1E3D2E; --green2:#2A5A42; --moss:#5C7A4A;
+    --brass:#C07A1F; --brass2:#E8A33D; --orange:#D95D26;
+    --teal:#2A7A7A; --brown:#6B4A2F;
+    --chip:#EAF0E2; --danger:#B42318;
+    --shadow:0 10px 30px rgba(28,43,34,.10);
+    --radius:18px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#101713; --bg2:#0D120F; --surface:#1A241E; --surface2:#222F27;
+      --ink:#EDE8D8; --muted:#9AA99E; --line:#2E3D33;
+      --green:#A8C3A0; --green2:#7FB08A; --chip:#243428;
+      --shadow:0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:ui-sans-system,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;line-height:1.5}
+  a{color:var(--green2)}
+  button,input,select,textarea{font:inherit}
+  button,[role="button"]{min-height:44px}
+  .wrap{max-width:860px;margin:0 auto;padding:0 18px 40px}
+  .topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:18px 0 4px}
+  .back{font-weight:800;text-decoration:none}
+  .brand{font-family:Georgia,serif;font-weight:900;font-size:18px}
+  .brand span{color:var(--brass)}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
+  .card-head{padding:18px 18px 0;display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+  .card-head h2{font-family:Georgia,serif;font-size:22px;margin:0;line-height:1.1}
+  .card-head p{margin:4px 0 0;color:var(--muted);font-size:14px}
+  .badge{font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:800;background:var(--chip);padding:6px 9px;border-radius:999px;white-space:nowrap}
+  .form{padding:18px;display:grid;gap:16px}
+  label{font-size:13px;font-weight:800;letter-spacing:.02em;display:block;margin-bottom:6px}
+  .hint{font-size:12px;color:var(--muted);font-weight:400;margin-top:2px}
+  input[type="date"],input[type="text"],input[type="email"],input[type="password"],select,textarea{width:100%;border:1px solid var(--line);background:var(--surface2);border-radius:12px;padding:12px 13px;color:var(--ink)}
+  textarea{resize:vertical;min-height:72px}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:520px){.row2{grid-template-columns:1fr}}
+  .hunter-add{display:flex;gap:8px}
+  .hunter-add input{flex:1}
+  .btn{border:0;border-radius:12px;padding:12px 16px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+  .btn-primary{background:var(--brass);color:white}
+  .btn-green{background:var(--green);color:#FFF8E6}
+  @media(prefers-color-scheme:dark){.btn-green{background:#2F5D43;color:white}}
+  .btn-ghost{background:var(--surface2);border:1px solid var(--line);color:var(--ink)}
+  .btn:disabled{opacity:.55;cursor:not-allowed}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .chip{display:inline-flex;align-items:center;gap:8px;background:var(--chip);border:1px solid var(--line);padding:7px 8px 7px 10px;border-radius:999px;font-weight:700;font-size:14px}
+  .chip button{width:28px;height:28px;min-height:28px;border-radius:50%;border:0;background:rgba(0,0,0,.08);cursor:pointer;line-height:1}
+  .quick{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .quick button{border:1px dashed var(--line);background:transparent;padding:7px 10px;border-radius:999px;font-size:13px;cursor:pointer;color:var(--muted);font-weight:700}
+  /* Species */
+  .species-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media(max-width:480px){.species-grid{grid-template-columns:1fr}}
+  .sp{border:1px solid var(--line);border-radius:14px;padding:10px;background:var(--surface)}
+  .sp-top{display:flex;justify-content:space-between;gap:8px}
+  .sp-name{font-weight:800;font-size:14px;line-height:1.2}
+  .sp-code{font-size:11px;color:var(--muted);font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+  .stepper{display:flex;align-items:center;gap:6px;margin-top:8px}
+  .stepper button{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--surface2);font-size:20px;font-weight:900;cursor:pointer;display:grid;place-items:center}
+  .stepper button:active{transform:scale(.96)}
+  .count{flex:1;text-align:center;font-size:22px;font-weight:900;font-family:Georgia,serif}
+  .count.zero{color:var(--muted);opacity:.55}
+  .limit-bar{height:10px;background:var(--surface2);border-radius:999px;overflow:hidden;border:1px solid var(--line)}
+  .limit-fill{height:100%;background:linear-gradient(90deg,var(--moss),var(--brass));transition:width .25s}
+  .limit-row{display:flex;justify-content:space-between;font-size:13px;font-weight:700}
+  /* Photo */
+  .photo-pick{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .photo-pick input[type="file"]{display:none}
+  .photo-preview{margin-top:10px;display:none}
+  .photo-preview img{width:100%;border-radius:12px;border:1px solid var(--line);display:block;max-height:300px;object-fit:cover}
+  .status{font-size:13px;color:var(--muted);text-align:center;min-height:18px;margin:0}
+  .status.error{color:var(--danger);font-weight:700}
+  /* Hunt detail */
+  .hunt-detail{display:grid;gap:12px;padding:18px}
+  .hunt-photo{width:100%;border-radius:12px;margin-bottom:10px;display:block;max-height:420px;object-fit:cover;border:1px solid var(--line)}
+  .no-photo{border:1px dashed var(--line);border-radius:12px;padding:18px;text-align:center;color:var(--muted);font-weight:700;margin:0}
+  .hunt-top{display:flex;justify-content:space-between;gap:12px}
+  .hunt-date{font-weight:900;font-family:Georgia,serif;font-size:20px;line-height:1.1}
+  .hunt-loc{color:var(--muted);font-size:13px}
+  .total-bubble{text-align:center;background:var(--green);color:#FFF8E6;border-radius:14px;padding:8px 12px;min-width:68px}
+  @media(prefers-color-scheme:dark){.total-bubble{background:#24382B}}
+  .total-bubble b{font-size:24px;line-height:1;display:block}
+  .total-bubble span{font-size:10px;letter-spacing:.1em;text-transform:uppercase;opacity:.8;font-weight:800}
+  .avatars{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+  .avatar{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:700;background:var(--surface2);border:1px solid var(--line);padding:5px 9px 5px 5px;border-radius:999px}
+  .avatar i{width:26px;height:26px;border-radius:50%;background:var(--brass);color:white;display:grid;place-items:center;font-style:normal;font-size:11px;font-weight:900}
+  .tags{display:flex;flex-wrap:wrap;gap:6px}
+  .tag{font-size:12.5px;font-weight:700;background:var(--chip);padding:6px 8px;border-radius:999px}
+  .tag b{color:var(--brass)}
+  .hunt-foot{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);font-size:13px;color:var(--muted)}
+  .hunt-actions{display:flex;gap:8px}
+  .hunt-actions button{border:1px solid var(--line);background:var(--surface2);border-radius:8px;padding:6px 10px;cursor:pointer;font-weight:700;font-size:13px;min-height:32px}
+  .hunt-actions button.danger{color:var(--danger)}
+  .empty{padding:28px 18px;text-align:center}
+  .empty h2{font-family:Georgia,serif;margin:0 0 6px}
+  .empty p{color:var(--muted)}
+  .loading{padding:28px 18px;text-align:center;color:var(--muted);font-weight:700}
+  .toast{position:fixed;left:50%;transform:translateX(-50%) translateY(20px);bottom:18px;background:#16241C;color:#FFF8E6;padding:13px 16px;border-radius:999px;font-weight:800;box-shadow:0 10px 30px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:.25s;z-index:50;max-width:92vw;text-align:center}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  /* AUTH */
+  .auth-bar{margin:14px 0 18px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px 16px}
+  .auth-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .auth-row input[type="email"],.auth-row input[type="password"]{flex:1;min-width:150px}
+  #authSignedIn{display:none;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+  .auth-status{font-size:13px;color:var(--muted);min-height:18px;margin:8px 0 0}
+  .auth-status.error{color:var(--danger);font-weight:700}
+  footer{margin-top:28px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar">
+    <a class="back" href="index.html#history">← Back to Hunt History</a>
+    <div class="brand">🦆 Louisiana <span>Harvest Tracker</span></div>
+  </header>
+
+  <!-- AUTH: sign in here to edit, if you own this hunt -->
+  <div class="auth-bar" id="authBar">
+    <div id="authSignedOut">
+      <div class="auth-row">
+        <input type="email" id="authEmail" placeholder="Email" autocomplete="email">
+        <input type="password" id="authPassword" placeholder="Password (6+ characters)" autocomplete="current-password">
+        <button type="button" class="btn btn-green" id="signInBtn">Sign in</button>
+      </div>
+      <p class="auth-status" id="authStatus">Only the hunter who logged this hunt can edit it. No account yet? Create one on the <a href="index.html">main page</a>.</p>
+    </div>
+    <div id="authSignedIn">
+      <span>Signed in as <b id="signedInName"></b></span>
+      <button type="button" class="btn btn-ghost" id="signOutBtn">Sign out</button>
+    </div>
+  </div>
+
+  <!-- DETAIL VIEW (rendered by JS) -->
+  <section class="card" id="detailCard">
+    <div id="detailView"><p class="loading">Loading hunt…</p></div>
+  </section>
+
+  <!-- EDIT FORM (owner only, hidden until Edit is tapped) -->
+  <section class="card" id="editFormWrap" style="display:none;margin-top:18px">
+    <div class="card-head">
+      <div><h2>Edit this hunt</h2><p>Change anything below, then save — the hunt page updates right away.</p></div>
+      <span class="badge">Owner Only</span>
+    </div>
+    <form class="form" id="editForm">
+      <div class="row2">
+        <div><label for="date">Date of hunt *</label><input type="date" id="date" required></div>
+        <div><label for="timeOfDay">Shoot time</label><select id="timeOfDay"><option>Morning — sunrise</option><option>Afternoon</option><option>All day</option></select></div>
+      </div>
+
+      <div class="row2">
+        <div><label for="location">Location / Blind</label><input type="text" id="location" placeholder="e.g. Eunice — Rice Field, Blind 2"></div>
+        <div><label for="zone">Zone</label><select id="zone"><option>West Zone</option><option>East Zone</option><option>Coastal Zone</option></select></div>
+      </div>
+
+      <div>
+        <label>Who hunted? *</label>
+        <div class="hunter-add">
+          <input type="text" id="hunterInput" placeholder="Add a name — e.g. Doug Summerlin">
+          <button type="button" class="btn btn-green" id="addHunterBtn">Add</button>
+        </div>
+        <div class="quick"><span style="font-size:12px;font-weight:800;align-self:center">QUICK ADD:</span>
+          <button type="button" data-quick="Ian Oliver">Ian Oliver</button>
+          <button type="button" data-quick="Doug Summerlin">Doug Summerlin</button>
+          <button type="button" data-quick="Joseph Oliver">Joseph Oliver</button>
+        </div>
+        <div class="chips" id="hunterChips"></div>
+        <div class="hint">Tap × to remove someone. At least one hunter is needed to save.</div>
+      </div>
+
+      <div>
+        <label style="margin-bottom:8px">Ducks harvested — by species</label>
+        <div class="species-grid" id="speciesGrid"></div>
+      </div>
+
+      <div>
+        <div class="limit-row"><span id="limitText">0 birds • 0 hunters</span><span id="limitPct">Limit: 6 / hunter / day</span></div>
+        <div class="limit-bar" style="margin-top:8px"><div class="limit-fill" id="limitFill" style="width:0%"></div></div>
+        <div class="hint" id="limitHint">Add hunters to see the group limit.</div>
+      </div>
+
+      <div>
+        <label>Hunt photo (optional)</label>
+        <div class="photo-pick">
+          <button type="button" class="btn btn-ghost" id="photoBtn">📸 Replace photo</button>
+          <span class="hint" id="photoName">No photo yet — JPG or PNG, up to 5 MB.</span>
+        </div>
+        <input type="file" id="photoInput" accept="image/*" capture="environment">
+        <div class="photo-preview" id="photoPreview">
+          <img id="photoImg" alt="Hunt photo preview">
+          <div style="margin-top:6px"><button type="button" class="btn btn-ghost" id="photoRemoveBtn">Remove photo</button></div>
+        </div>
+      </div>
+
+      <div><label for="notes">Notes (optional)</label><textarea id="notes" placeholder="Wind, decoys, dog work, banded bird, who shot what…"></textarea></div>
+
+      <p class="status" id="saveStatus"></p>
+      <button type="submit" class="btn btn-primary" id="saveEditBtn" style="width:100%;font-size:16px;padding:15px">Save changes</button>
+      <button type="button" class="btn btn-ghost" id="cancelEditBtn" style="width:100%">Cancel</button>
+    </form>
+  </section>
+
+  <footer><span>Louisiana Harvest Tracker — live, hunts save to Supabase</span></footer>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// CONFIGURATION — same public client keys as index.html
+const SUPABASE_URL = "https://wmqvzljpaydydidnvvbe.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndtcXZ6bGpwYXlkeWRpZG52dmJlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3Mzc5OTksImV4cCI6MjExMTMxMzk5OX0.B8KptWycqMl8wIMJlLtStDoM1FRfketxkmm6mKzmcmU";
+const PHOTO_BUCKET = "hunt-photos";
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+
+const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+const SPECIES = [
+  {id:'mallard', name:'Mallard', code:'MALL', color:''},
+  {id:'wood', name:'Wood Duck', code:'WOOD', color:'alt'},
+  {id:'bwteal', name:'Blue-winged Teal', code:'BW Teal', color:'teal'},
+  {id:'gwteal', name:'Green-winged Teal', code:'GW Teal', color:'teal'},
+  {id:'gadwall', name:'Gadwall', code:'GAD', color:''},
+  {id:'wigeon', name:'American Wigeon', code:'WIG', color:''},
+  {id:'pintail', name:'Northern Pintail', code:'PIN', color:'alt'},
+  {id:'shoveler', name:'Northern Shoveler', code:'Spoonbill', color:'alt'},
+  {id:'mottled', name:'Mottled Duck', code:'MOTT', color:''},
+  {id:'scaup', name:'Scaup', code:'SCAUP', color:'teal'},
+  {id:'ringneck', name:'Ring-necked Duck', code:'RING', color:''},
+  {id:'other', name:'Other Duck', code:'OTHER', color:''},
+];
+
+let hunt = null;          // the hunt loaded from the database, or null
+let huntId = null;        // ?id= from the URL
+let state = 'loading';    // loading | detail | edit | notfound | deleted | error
+let hunters = [];
+let counts = {}; SPECIES.forEach(s=>counts[s.id]=0);
+let saving = false;
+let currentUser = null;
+let currentDisplayName = null;
+let profilesById = {};
+let editingPhotoUrl = null;  // existing photo kept when editing without a new pick
+let removePhoto = false;     // owner tapped "Remove photo" while editing
+
+function escapeHTML(str){
+  return String(str ?? '').replace(/[&<>'"]/g, tag => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[tag] || tag));
+}
+function totalOf(c){ return Object.values(c).reduce((a,b)=>a+(b||0),0) }
+function fmtDate(iso){ try{ const d=new Date(iso+'T12:00:00'); return d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'}) }catch(e){ return iso } }
+function initials(n){ return n.split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase() }
+function setStatus(msg, isError){
+  const el = document.getElementById('saveStatus');
+  el.textContent = msg || '';
+  el.classList.toggle('error', !!isError);
+}
+function showToast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2600); }
+function uuid(){
+  if (crypto && crypto.randomUUID) return crypto.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+    const r = Math.random()*16|0, v = c==='x' ? r : (r&0x3|0x8);
+    return v.toString(16);
+  });
+}
+function isOwner(){
+  return !!(currentUser && hunt && hunt.owner_id && hunt.owner_id === currentUser.id);
+}
+
+// ---- Render: one state at a time ----
+function render(){
+  const card = document.getElementById('detailCard');
+  const detail = document.getElementById('detailView');
+  const form = document.getElementById('editFormWrap');
+  if (state === 'edit'){ card.style.display='none'; form.style.display='block'; return; }
+  card.style.display='block'; form.style.display='none';
+  if (state === 'loading'){
+    detail.innerHTML = '<p class="loading">Loading hunt…</p>';
+  } else if (state === 'notfound'){
+    detail.innerHTML = `<div class="empty"><h2>Hunt not found</h2><p>That hunt may have been deleted, or the link is wrong.</p><p><a class="btn btn-green" href="index.html#history">← Back to Hunt History</a></p></div>`;
+  } else if (state === 'deleted'){
+    detail.innerHTML = `<div class="empty"><h2>Hunt deleted</h2><p>This hunt has been removed from the log.</p><p><a class="btn btn-green" href="index.html#history">← Back to Hunt History</a></p></div>`;
+  } else if (state === 'error'){
+    detail.innerHTML = `<div class="empty"><h2>Could not load this hunt</h2><p>Check your connection and try again.</p><p><a class="btn btn-green" href="index.html#history">← Back to Hunt History</a></p></div>`;
+  } else if (state === 'detail' && hunt){
+    detail.innerHTML = detailHTML(hunt);
+  }
+}
+
+function detailHTML(h){
+  const tot=totalOf(h.counts);
+  const tags=SPECIES.filter(s=>(h.counts[s.id]||0)>0).map(s=>`<span class="tag"><b>${h.counts[s.id]}×</b> ${s.name}</span>`).join('');
+  const av=h.hunters.map(n=>`<span class="avatar"><i>${escapeHTML(initials(n))}</i>${escapeHTML(n)}</span>`).join('');
+  const photo = h.photo_url ? `<img class="hunt-photo" src="${escapeHTML(h.photo_url)}" alt="Hunt photo">` : `<p class="no-photo">No photo for this hunt</p>`;
+  const perHunter = h.hunters.length ? (tot/h.hunters.length).toFixed(1) + ' / hunter' : '';
+  const loggedBy = h.owner_id && profilesById[h.owner_id] ? 'Logged by ' + escapeHTML(profilesById[h.owner_id]) : '';
+  return `<div class="hunt-detail">
+    ${photo}
+    <div class="hunt-top"><div><div class="hunt-date">${fmtDate(h.date)}</div><div class="hunt-loc">${escapeHTML(h.location)||'No location'}${h.zone?' • '+escapeHTML(h.zone):''}${h.time?' • '+escapeHTML(h.time):''}</div></div><div class="total-bubble"><b>${tot}</b><span>Bird${tot===1?'':'s'}</span></div></div>
+    <div class="tags">${tags||'<span class="tag">No birds recorded</span>'}</div>
+    <div class="avatars">${av}</div>
+    ${h.notes?`<p style="margin:0;font-size:13.5px;color:var(--muted)">${escapeHTML(h.notes)}</p>`:''}
+    <div class="hunt-foot"><span>${h.hunters.length} hunter${h.hunters.length===1?'':'s'}${perHunter?' • '+perHunter:''}${loggedBy?' • '+loggedBy:''}</span>${isOwner() ? `<span class="hunt-actions"><button type="button" onclick="startEdit()">Edit</button><button type="button" class="danger" onclick="deleteHunt()">Delete</button></span>` : ''}</div>
+  </div>`;
+}
+
+// ---- Load the hunt by ?id= ----
+async function loadHunt(){
+  const id = new URLSearchParams(window.location.search).get('id');
+  huntId = id;
+  if (!id){ state = 'notfound'; render(); return; }
+  state = 'loading'; render();
+  try{
+    const { data: row, error } = await supabaseClient
+      .from('hunts')
+      .select('*')
+      .eq('id', id)
+      .maybeSingle();
+    if (error) throw error;
+    if (!row){ state = 'notfound'; render(); return; }
+    const pRes = await supabaseClient.from('hunt_participants').select('hunt_id,hunter_name,user_id').eq('hunt_id', id);
+    const sRes = await supabaseClient.from('hunt_species').select('hunt_id,species,count').eq('hunt_id', id);
+    if (pRes.error) throw pRes.error;
+    if (sRes.error) throw sRes.error;
+    const profRes = await supabaseClient.from('profiles').select('id,display_name');
+    profilesById = profRes.error ? {} : Object.fromEntries((profRes.data||[]).map(p=>[p.id, p.display_name]));
+    hunt = {
+      id: row.id,
+      date: row.hunt_date,
+      location: row.location,
+      zone: row.zone,
+      time: row.time_of_day,
+      notes: row.notes,
+      photo_url: row.photo_url,
+      owner_id: row.owner_id || null,
+      hunters: (pRes.data||[]).map(p=>p.hunter_name),
+      participantUserIds: (pRes.data||[]).map(p=>p.user_id).filter(Boolean),
+      counts: Object.fromEntries((sRes.data||[]).map(s=>[s.species, s.count]))
+    };
+    document.title = fmtDate(hunt.date) + ' • Louisiana Harvest Tracker';
+    state = 'detail';
+    render();
+  }catch(err){
+    console.error('Load error:', err);
+    state = 'error'; render();
+  }
+}
+
+// ---- Edit form: same fields and save shape as the main app's log form ----
+function renderSpeciesGrid(){
+  const grid=document.getElementById('speciesGrid');
+  grid.innerHTML=SPECIES.map(s=>`
+    <div class="sp">
+      <div class="sp-top"><div><div class="sp-name">${s.name}</div><div class="sp-code">${s.code}</div></div></div>
+      <div class="stepper">
+        <button type="button" aria-label="Decrease ${s.name}" onclick="changeCount('${s.id}',-1)">−</button>
+        <div class="count ${counts[s.id]===0?'zero':''}" id="count-${s.id}">${counts[s.id]}</div>
+        <button type="button" aria-label="Increase ${s.name}" onclick="changeCount('${s.id}',1)">+</button>
+      </div>
+    </div>`).join('');
+  updateLimit();
+}
+function changeCount(id,delta){ counts[id]=Math.max(0,(counts[id]||0)+delta); const el=document.getElementById('count-'+id); if(el){ el.textContent=counts[id]; el.classList.toggle('zero',counts[id]===0);} updateLimit(); }
+function updateLimit(){
+  const total=totalOf(counts); const limit=hunters.length*6;
+  document.getElementById('limitText').textContent = `${total} bird${total===1?'':'s'} • ${hunters.length} hunter${hunters.length===1?'':'s'}`;
+  document.getElementById('limitPct').textContent = limit? `${total} / ${limit} group limit` : 'Limit: 6 / hunter / day';
+  const pct= limit? Math.min(100, Math.round(total/limit*100)) : 0;
+  document.getElementById('limitFill').style.width=pct+'%';
+  document.getElementById('limitHint').textContent = !hunters.length ? 'Add hunters to see the group limit.' : total>limit ? '⚠️ Over the group daily limit — double-check counts by hunter.' : total===limit && limit>0 ? 'Right at the group limit — nice shooting.' : `${limit-total} birds under the group limit. Per-hunter species limits still apply.`;
+}
+function renderHunters(){
+  const box=document.getElementById('hunterChips');
+  box.innerHTML= hunters.length? hunters.map((h,i)=>`<span class="chip">${escapeHTML(h)}<button type="button" aria-label="Remove ${escapeHTML(h)}" onclick="removeHunter(${i})">×</button></span>`).join('') : '<span style="color:var(--muted);font-size:13px">No hunters added yet</span>';
+  updateLimit();
+}
+function removeHunter(i){ hunters.splice(i,1); renderHunters(); }
+function addHunter(name){ const n=(name||'').trim(); if(!n) return; if(hunters.some(h=>h.toLowerCase()===n.toLowerCase())){ showToast('Already added: '+n); return; } hunters.push(n); renderHunters(); document.getElementById('hunterInput').value=''; }
+
+document.getElementById('addHunterBtn').addEventListener('click',()=>addHunter(document.getElementById('hunterInput').value));
+document.getElementById('hunterInput').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); addHunter(e.target.value);} });
+document.querySelectorAll('[data-quick]').forEach(b=>b.addEventListener('click',()=>addHunter(b.dataset.quick)));
+document.getElementById('cancelEditBtn').addEventListener('click', cancelEdit);
+
+// ---- Photo picker (same flow as the main app) ----
+const photoInput = document.getElementById('photoInput');
+document.getElementById('photoBtn').addEventListener('click',()=>photoInput.click());
+photoInput.addEventListener('change',()=>{
+  const file = photoInput.files[0];
+  const preview = document.getElementById('photoPreview');
+  if (!file){ preview.style.display='none'; document.getElementById('photoName').textContent='No photo yet — JPG or PNG, up to 5 MB.'; return; }
+  if (!file.type.startsWith('image/')){ setStatus('That file is not an image — pick a JPG or PNG.', true); photoInput.value=''; preview.style.display='none'; return; }
+  if (file.size > MAX_PHOTO_BYTES){ setStatus('Photo must be under 5 MB.', true); photoInput.value=''; preview.style.display='none'; return; }
+  setStatus('');
+  removePhoto = false;
+  document.getElementById('photoName').textContent = file.name + ' (' + (file.size/1024/1024).toFixed(1) + ' MB)';
+  const reader = new FileReader();
+  reader.onload = e => { document.getElementById('photoImg').src = e.target.result; preview.style.display='block'; };
+  reader.readAsDataURL(file);
+});
+document.getElementById('photoRemoveBtn').addEventListener('click',()=>{
+  photoInput.value='';
+  document.getElementById('photoPreview').style.display='none';
+  if (editingPhotoUrl){ removePhoto = true; document.getElementById('photoName').textContent='Photo will be removed when you save.'; }
+  else { document.getElementById('photoName').textContent='No photo yet — JPG or PNG, up to 5 MB.'; }
+});
+
+// ---- Edit / delete: owner only ----
+function startEdit(){
+  if (!isOwner()) return;
+  editingPhotoUrl = hunt.photo_url || null;
+  removePhoto = false;
+  document.getElementById('date').value = hunt.date;
+  document.getElementById('timeOfDay').value = hunt.time || 'Morning — sunrise';
+  document.getElementById('location').value = hunt.location || '';
+  document.getElementById('zone').value = hunt.zone || 'West Zone';
+  document.getElementById('notes').value = hunt.notes || '';
+  hunters = [...hunt.hunters]; renderHunters();
+  SPECIES.forEach(s=>counts[s.id]=hunt.counts[s.id]||0); renderSpeciesGrid();
+  photoInput.value = '';
+  if(hunt.photo_url){
+    document.getElementById('photoImg').src = hunt.photo_url;
+    document.getElementById('photoPreview').style.display = 'block';
+    document.getElementById('photoName').textContent = 'Current photo — pick a new one to replace it, or remove it below.';
+  } else {
+    document.getElementById('photoPreview').style.display = 'none';
+    document.getElementById('photoName').textContent = 'No photo yet — JPG or PNG, up to 5 MB.';
+  }
+  setStatus('');
+  state = 'edit';
+  render();
+  document.getElementById('editFormWrap').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+function cancelEdit(){
+  removePhoto = false;
+  photoInput.value = '';
+  setStatus('');
+  state = 'detail';
+  render();
+}
+
+document.getElementById('editForm').addEventListener('submit', async e=>{
+  e.preventDefault();
+  if (saving) return;
+  if (!isOwner()){ setStatus('Only the hunt owner can edit this hunt.', true); return; }
+  if(!hunters.length){ setStatus('Add at least one hunter first', true); return; }
+  const total=totalOf(counts);
+  if(total===0){ setStatus('Add at least one duck count', true); return; }
+  const dateVal = document.getElementById('date').value;
+  if(!dateVal){ setStatus('Pick a date first', true); return; }
+
+  saving = true;
+  document.getElementById('saveEditBtn').disabled = true;
+  try{
+    let newPhotoUrl = removePhoto ? null : editingPhotoUrl;
+    const file = photoInput.files[0];
+    if (file){
+      if (!file.type.startsWith('image/')){ setStatus('That file is not an image — pick a JPG or PNG.', true); return; }
+      if (file.size > MAX_PHOTO_BYTES){ setStatus('Photo must be under 5 MB.', true); return; }
+      setStatus('Uploading photo…');
+      const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-60) || 'photo.jpg';
+      const path = `hunts/${currentUser.id}/${uuid()}/${Date.now()}-${cleanName}`;
+      const { error: upErr } = await supabaseClient.storage.from(PHOTO_BUCKET).upload(path, file, { contentType: file.type, upsert: false });
+      if (upErr){ setStatus('Photo upload failed: ' + upErr.message, true); return; }
+      newPhotoUrl = supabaseClient.storage.from(PHOTO_BUCKET).getPublicUrl(path).data.publicUrl;
+    }
+
+    const { error: uErr } = await supabaseClient.from('hunts').update({
+      hunt_date: dateVal,
+      location: document.getElementById('location').value.trim() || null,
+      time_of_day: document.getElementById('timeOfDay').value,
+      zone: document.getElementById('zone').value,
+      notes: document.getElementById('notes').value.trim() || null,
+      photo_url: newPhotoUrl
+    }).eq('id', hunt.id);
+    if (uErr){ setStatus('Could not save changes: ' + uErr.message, true); return; }
+    await supabaseClient.from('hunt_participants').delete().eq('hunt_id', hunt.id);
+    await supabaseClient.from('hunt_species').delete().eq('hunt_id', hunt.id);
+    const { error: pErr } = await supabaseClient.from('hunt_participants').insert(
+      hunters.map(name => ({
+        hunt_id: hunt.id,
+        hunter_name: name,
+        user_id: (currentDisplayName && name.toLowerCase() === currentDisplayName.toLowerCase()) ? currentUser.id : null
+      })));
+    if (pErr){ setStatus('Changes saved, but hunters did not save: ' + pErr.message, true); }
+    const speciesRows = SPECIES.filter(s => counts[s.id] > 0)
+      .map(s => ({ hunt_id: hunt.id, species: s.id, count: counts[s.id] }));
+    if (speciesRows.length){
+      const { error: sErr } = await supabaseClient.from('hunt_species').insert(speciesRows);
+      if (sErr){ setStatus('Changes saved, but species counts did not save: ' + sErr.message, true); }
+    }
+    await loadHunt();
+    setStatus('');
+    showToast(`Updated — ${total} birds on ${fmtDate(dateVal)} ✓`);
+    cancelEdit();
+  }catch(err){
+    console.error('Save error:', err);
+    setStatus('Something went wrong saving: ' + (err.message || err), true);
+  }finally{
+    saving = false;
+    document.getElementById('saveEditBtn').disabled = false;
+  }
+});
+
+async function deleteHunt(){
+  if (!isOwner()) return;
+  if(!confirm('Delete this hunt? This cannot be undone.')) return;
+  const { error } = await supabaseClient.from('hunts').delete().eq('id', hunt.id);
+  if(error){ showToast('Could not delete: ' + error.message); return; }
+  hunt = null;
+  state = 'deleted';
+  render();
+  showToast('Hunt deleted');
+}
+
+// ---- Accounts: same session handling as the main app ----
+async function initAuth(){
+  const { data } = await supabaseClient.auth.getSession();
+  handleSession(data.session);
+  supabaseClient.auth.onAuthStateChange((_event, session) => handleSession(session));
+}
+
+async function handleSession(session){
+  currentUser = session?.user || null;
+  currentDisplayName = null;
+  if (currentUser){
+    await ensureProfile();
+  }
+  updateAuthUI();
+  render();
+}
+
+async function ensureProfile(){
+  // Load the profile; create it on first sign-in from the account name.
+  // No name prompt here — naming happens on the main page.
+  const { data } = await supabaseClient.from('profiles')
+    .select('display_name').eq('id', currentUser.id).maybeSingle();
+  if (data && data.display_name){
+    currentDisplayName = data.display_name;
+    return;
+  }
+  const meta = currentUser.user_metadata || {};
+  const suggested = (meta.full_name || meta.name || '').trim();
+  if (!suggested) return;
+  const { error } = await supabaseClient.from('profiles')
+    .upsert({ id: currentUser.id, display_name: suggested });
+  if (!error) currentDisplayName = suggested;
+}
+
+function authStatus(msg, isError){
+  const el = document.getElementById('authStatus');
+  el.textContent = msg || '';
+  el.classList.toggle('error', !!isError);
+}
+
+function updateAuthUI(){
+  const signedIn = !!currentUser;
+  document.getElementById('authSignedOut').style.display = signedIn ? 'none' : 'block';
+  document.getElementById('authSignedIn').style.display = signedIn ? 'flex' : 'none';
+  document.getElementById('signedInName').textContent =
+    currentDisplayName || (currentUser ? currentUser.email : '');
+}
+
+document.getElementById('signInBtn').addEventListener('click', async ()=>{
+  const email = document.getElementById('authEmail').value.trim();
+  const password = document.getElementById('authPassword').value;
+  if(!email || !password){ authStatus('Enter your email and password.', true); return; }
+  authStatus('Signing in…');
+  const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+  if(error){ authStatus(error.message, true); return; }
+  authStatus('');
+});
+
+document.getElementById('signOutBtn').addEventListener('click', async ()=>{
+  await supabaseClient.auth.signOut();
+});
+
+renderSpeciesGrid(); renderHunters();
+initAuth();
+loadHunt();
+</script>
+</body>
+</html>

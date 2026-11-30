@@ -5,7 +5,7 @@ hunts save to Supabase and load from the database on every visit.
 
 ## Live
 
-- App: https://louisiana-harvest-tracker.pages.dev (Cloudflare Pages,
+- App: https://harvest.applifyhq.com (Cloudflare Pages,
   auto-deploys from GitHub `main`)
 - GitHub: Io2k/louisiana-harvest-tracker
 - Supabase project: `louisiana-harvest-tracker` (ref `wmqvzljpaydydidnvvbe`)
