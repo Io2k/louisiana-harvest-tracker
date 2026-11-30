@@ -136,6 +136,59 @@
   .toast{position:fixed;left:50%;transform:translateX(-50%) translateY(20px);bottom:18px;background:#16241C;color:#FFF8E6;padding:13px 16px;border-radius:999px;font-weight:800;box-shadow:0 10px 30px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:.25s;z-index:50;max-width:92vw;text-align:center}
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
   footer{margin-top:28px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  /* AUTH */
+  .auth-bar{margin:18px 0 0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px 16px}
+  .auth-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .auth-row input[type="email"],.auth-row input[type="password"],.auth-row input[type="text"]{flex:1;min-width:150px}
+  .auth-links{margin-top:8px}
+  .linklike{background:none;border:0;color:var(--green2);font-weight:700;cursor:pointer;padding:6px 0;min-height:0;text-decoration:underline}
+  #authSignedIn{display:none;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+  #namePrompt{display:none;margin-top:10px}
+  #signedOutNote{margin:10px 0 0}
+  .auth-status{font-size:13px;color:var(--muted);min-height:18px}
+  .auth-status.error{color:var(--danger);font-weight:700}
+  /* EXPORT */
+  .export-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:12px 18px 0}
+  .export-bar select{width:auto;padding:10px 12px}
+  /* BOOK + COVER */
+  #bookView,#coverView{display:none}
+  body.view-book .wrap{display:none}
+  body.view-book #bookView{display:block;max-width:860px;margin:0 auto;padding:18px}
+  body.view-cover .wrap,body.view-cover #bookView{display:none}
+  body.view-cover #coverView{display:block;max-width:860px;margin:0 auto;padding:18px}
+  .book-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+  .book-filter{display:inline-flex;gap:6px;align-items:center;font-weight:700;font-size:14px}
+  .order-box{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;margin-bottom:18px}
+  .order-box h3{font-family:Georgia,serif;margin:0 0 6px}
+  .order-box ol{margin:8px 0 0;padding-left:20px}
+  .book-page{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:28px 30px;margin-bottom:18px}
+  .book-page h2{font-family:Georgia,serif;font-size:28px;margin:0 0 4px}
+  .book-page h3{font-family:Georgia,serif;margin:18px 0 6px}
+  .book-sub{color:var(--muted);margin:0 0 10px}
+  .book-line{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--line);font-weight:700}
+  .book-photo{width:100%;border-radius:12px;border:1px solid var(--line);display:block;max-height:420px;object-fit:cover;margin:12px 0}
+  .book-total{font-family:Georgia,serif;font-size:24px;font-weight:900;margin:10px 0}
+  .book-notes{color:var(--muted);font-size:14px}
+  .book-cover{text-align:center;padding:48px 30px}
+  .book-cover h1{font-family:Georgia,serif;font-size:clamp(40px,7vw,64px);line-height:.95;margin:10px 0}
+  .book-season{font-size:20px;font-weight:800;color:var(--brass);letter-spacing:.06em;text-transform:uppercase}
+  .book-cover-photo{width:100%;border-radius:12px;border:1px solid var(--line);display:block;max-height:460px;object-fit:cover;margin:22px 0}
+  .book-cover-stats{font-size:18px}
+  .book-cover-dates{color:var(--muted);margin-top:6px}
+  .book-closing{font-size:16px}
+  .hunt-actions{display:flex;gap:8px}
+  .hunt-actions button{border:1px solid var(--line);background:var(--surface2);border-radius:8px;padding:6px 10px;cursor:pointer;font-weight:700;font-size:13px;min-height:32px}
+  .hunt-actions button.danger{color:var(--danger)}
+  @media print{
+    @page{size:Letter;margin:0.6in}
+    .wrap,.toast,.book-toolbar,.order-box{display:none!important}
+    #bookView,#coverView{display:none!important}
+    body.view-book #bookView{display:block!important;max-width:none;margin:0;padding:0}
+    body.view-cover #coverView{display:block!important;max-width:none;margin:0;padding:0}
+    .book-page{background:#fff!important;color:#000!important;border:0;border-radius:0;padding:0;margin:0;page-break-after:always;break-inside:avoid}
+    .book-page:last-child{page-break-after:auto}
+    *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  }
 </style>
 </head>
 <body>
@@ -175,6 +228,31 @@
       <div class="hstat"><span>Top Species</span><b id="statTop" style="font-size:20px;line-height:1.1;padding-top:4px">—</b><small id="statTopSub">most harvested</small></div>
     </div>
   </header>
+
+  <!-- AUTH -->
+  <div class="auth-bar" id="authBar">
+    <div id="authSignedOut">
+      <div class="auth-row">
+        <input type="email" id="authEmail" placeholder="Email" autocomplete="email">
+        <input type="password" id="authPassword" placeholder="Password (6+ characters)" autocomplete="current-password">
+        <button type="button" class="btn btn-green" id="signInBtn">Sign in</button>
+        <button type="button" class="btn btn-ghost" id="signUpBtn">Create account</button>
+      </div>
+      <div class="auth-row auth-links">
+        <button type="button" class="linklike" id="forgotBtn">Forgot password?</button>
+        <span class="auth-status" id="authStatus"></span>
+      </div>
+    </div>
+    <div id="authSignedIn">
+      <span>Signed in as <b id="signedInName"></b></span>
+      <button type="button" class="btn btn-ghost" id="signOutBtn">Sign out</button>
+    </div>
+    <div class="auth-row" id="namePrompt">
+      <input type="text" id="displayNameInput" placeholder="Your name for the leaderboard">
+      <button type="button" class="btn btn-green" id="saveNameBtn">Save name</button>
+    </div>
+    <p class="auth-status" id="signedOutNote">Sign in to log a hunt — the board is public to read.</p>
+  </div>
 
   <div class="toolbar" role="tablist" aria-label="Views">
     <button class="tab active" onclick="scrollToId('log')">+ Log a Hunt</button>
@@ -251,6 +329,15 @@
     <div style="display:grid;gap:18px">
       <section class="card" id="history">
         <div class="card-head"><div><h2>Hunt history</h2><p id="historySub">Most recent first</p></div><span class="badge" id="historyBadge">0 hunts</span></div>
+        <div class="export-bar">
+          <select id="exportScope" aria-label="Export scope">
+            <option value="group">Whole group log</option>
+            <option value="mine">My hunts</option>
+          </select>
+          <button type="button" class="btn btn-ghost" id="exportCsvBtn">Export CSV</button>
+          <button type="button" class="btn btn-ghost" id="exportJsonBtn">Export JSON</button>
+          <button type="button" class="btn btn-green" id="bookBtn">📖 Make the season book</button>
+        </div>
         <div class="hunt-list" id="huntList"><p style="padding:12px;color:var(--muted)">Loading hunts…</p></div>
       </section>
 
@@ -274,6 +361,35 @@
   </div>
 
   <footer><span>Louisiana Harvest Tracker — live, hunts save to Supabase</span><span>Photos live in the hunt-photos bucket</span></footer>
+</div>
+
+<!-- SEASON BOOK VIEW -->
+<div id="bookView">
+  <div class="book-toolbar">
+    <button type="button" class="btn btn-ghost" id="bookBackBtn">← Back to the board</button>
+    <label class="book-filter" id="bookFilterWrap" style="display:none"><input type="checkbox" id="bookMineOnly"> Only hunts I was in</label>
+    <button type="button" class="btn btn-green" id="printBookBtn">🖨️ Print / Save as PDF</button>
+    <button type="button" class="btn btn-ghost" id="saveCoverBtn">Save cover as PDF</button>
+  </div>
+  <div class="order-box">
+    <h3>Want a real printed book?</h3>
+    <p>Save two PDFs, then order it yourself at Lulu — you pay Lulu directly, the tracker never sees your payment.</p>
+    <ol>
+      <li>Tap <b>Print / Save as PDF</b> above — that's the inside pages. Save it as a PDF.</li>
+      <li>Tap <b>Save cover as PDF</b> — that's the front cover. Save it as a PDF.</li>
+      <li>Go to <a href="https://www.lulu.com" target="_blank" rel="noopener">lulu.com</a>, start a print book, and upload the cover PDF and the interior PDF. Order with your own Lulu account and card.</li>
+    </ol>
+  </div>
+  <div id="bookPages"></div>
+</div>
+
+<!-- COVER PRINT VIEW -->
+<div id="coverView">
+  <div class="book-toolbar">
+    <button type="button" class="btn btn-ghost" id="coverBackBtn">← Back to the book</button>
+    <button type="button" class="btn btn-green" id="coverPrintBtn">🖨️ Save cover as PDF</button>
+  </div>
+  <div id="coverPage"></div>
 </div>
 
 <div class="toast" id="toast">Hunt saved ✓</div>
@@ -313,6 +429,11 @@ let hunters = [];
 let counts = {}; SPECIES.forEach(s=>counts[s.id]=0);
 let allHunts = [];   // every hunt from the database, newest first
 let saving = false;
+let currentUser = null;      // Supabase Auth user, or null when signed out
+let currentDisplayName = null;
+let profilesById = {};       // user id -> display name
+let editingHuntId = null;    // hunt id being edited, or null for a new hunt
+let editingPhotoUrl = null;  // existing photo kept when editing without a new pick
 
 function escapeHTML(str){
   return String(str ?? '').replace(/[&<>'"]/g, tag => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[tag] || tag));
@@ -374,10 +495,15 @@ function addHunter(name){ const n=(name||'').trim(); if(!n) return; if(hunters.s
 document.getElementById('addHunterBtn').addEventListener('click',()=>addHunter(document.getElementById('hunterInput').value));
 document.getElementById('hunterInput').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); addHunter(e.target.value);} });
 document.querySelectorAll('[data-quick]').forEach(b=>b.addEventListener('click',()=>addHunter(b.dataset.quick)));
-document.getElementById('resetBtn').addEventListener('click',()=>{ SPECIES.forEach(s=>counts[s.id]=0); renderSpeciesGrid(); });
+document.getElementById('resetBtn').addEventListener('click',()=>{
+  if(editingHuntId){ cancelEdit(); return; }
+  SPECIES.forEach(s=>counts[s.id]=0); renderSpeciesGrid();
+});
 document.getElementById('seasonSelect').addEventListener('change',()=>{
   document.getElementById('seasonBadge').textContent = SEASONS[currentSeasonKey()].label;
   renderAll();
+  if(document.body.classList.contains('view-book')) renderBook();
+  if(document.body.classList.contains('view-cover')) renderCover();
 });
 
 // ---- Photo picker ----
@@ -413,12 +539,15 @@ async function loadHunts(){
     let parts = [], specs = [];
     const ids = (h||[]).map(x=>x.id);
     if (ids.length){
-      const pRes = await supabaseClient.from('hunt_participants').select('hunt_id,hunter_name').in('hunt_id', ids);
+      const pRes = await supabaseClient.from('hunt_participants').select('hunt_id,hunter_name,user_id').in('hunt_id', ids);
       const sRes = await supabaseClient.from('hunt_species').select('hunt_id,species,count').in('hunt_id', ids);
       if (pRes.error) throw pRes.error;
       if (sRes.error) throw sRes.error;
       parts = pRes.data || []; specs = sRes.data || [];
     }
+    // Display names for "Logged by" (profiles are public read)
+    const profRes = await supabaseClient.from('profiles').select('id,display_name');
+    profilesById = profRes.error ? {} : Object.fromEntries((profRes.data||[]).map(p=>[p.id, p.display_name]));
     allHunts = (h||[]).map(row => ({
       id: row.id,
       date: row.hunt_date,
@@ -427,7 +556,9 @@ async function loadHunts(){
       time: row.time_of_day,
       notes: row.notes,
       photo_url: row.photo_url,
+      owner_id: row.owner_id || null,
       hunters: parts.filter(p=>p.hunt_id===row.id).map(p=>p.hunter_name),
+      participantUserIds: parts.filter(p=>p.hunt_id===row.id).map(p=>p.user_id).filter(Boolean),
       counts: Object.fromEntries(specs.filter(s=>s.hunt_id===row.id).map(s=>[s.species, s.count]))
     }));
     renderAll();
@@ -456,6 +587,7 @@ function renderAll(){
   else{
     list.innerHTML=hunts.map(h=>{
       const tot=totalOf(h.counts);
+      const isMine = currentUser && h.owner_id && h.owner_id === currentUser.id;
       const tags=SPECIES.filter(s=>(h.counts[s.id]||0)>0).map(s=>`<span class="tag"><b>${h.counts[s.id]}×</b> ${s.name}</span>`).join('');
       const av=h.hunters.map(n=>`<span class="avatar"><i>${escapeHTML(initials(n))}</i>${escapeHTML(n)}</span>`).join('');
       const photo = h.photo_url ? `<img class="hunt-photo" src="${escapeHTML(h.photo_url)}" alt="Hunt photo" loading="lazy">` : '';
@@ -466,7 +598,7 @@ function renderAll(){
         <div class="avatars">${av}</div>
         <div class="tags">${tags||'<span class="tag">No birds recorded</span>'}</div>
         ${h.notes?`<p style="margin:10px 0 0;font-size:13.5px;color:var(--muted)">${escapeHTML(h.notes)}</p>`:''}
-        <div class="hunt-foot"><span>${h.hunters.length} hunter${h.hunters.length===1?'':'s'}${perHunter?' • '+perHunter:''}</span></div>
+        <div class="hunt-foot"><span>${h.hunters.length} hunter${h.hunters.length===1?'':'s'}${perHunter?' • '+perHunter:''}${h.owner_id && profilesById[h.owner_id] ? ' • Logged by ' + escapeHTML(profilesById[h.owner_id]) : ''}</span>${isMine ? `<span class="hunt-actions"><button type="button" onclick="startEdit('${h.id}')">Edit</button><button type="button" class="danger" onclick="deleteHunt('${h.id}')">Delete</button></span>` : ''}</div>
       </article>`;
     }).join('');
   }
@@ -485,6 +617,7 @@ function renderAll(){
 document.getElementById('huntForm').addEventListener('submit', async e=>{
   e.preventDefault();
   if (saving) return;
+  if(!currentUser){ showToast('Sign in to log a hunt first'); return; }
   if(!hunters.length){ showToast('Add at least one hunter first'); return; }
   const total=totalOf(counts);
   if(total===0){ showToast('Add at least one duck count'); return; }
@@ -501,10 +634,45 @@ document.getElementById('huntForm').addEventListener('submit', async e=>{
       if (file.size > MAX_PHOTO_BYTES){ setStatus('Photo must be under 5 MB.', true); return; }
       setStatus('Uploading photo…');
       const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-60) || 'photo.jpg';
-      const path = `hunts/${uuid()}/${Date.now()}-${cleanName}`;
+      const path = `hunts/${currentUser.id}/${uuid()}/${Date.now()}-${cleanName}`;
       const { error: upErr } = await supabaseClient.storage.from(PHOTO_BUCKET).upload(path, file, { contentType: file.type, upsert: false });
       if (upErr){ setStatus('Photo upload failed: ' + upErr.message, true); return; }
       photoUrl = supabaseClient.storage.from(PHOTO_BUCKET).getPublicUrl(path).data.publicUrl;
+    }
+
+    // Edit mode: update the hunt and replace its child rows
+    if (editingHuntId){
+      const newPhotoUrl = file ? photoUrl : editingPhotoUrl;
+      const { error: uErr } = await supabaseClient.from('hunts').update({
+        hunt_date: dateVal,
+        location: document.getElementById('location').value.trim() || null,
+        time_of_day: document.getElementById('timeOfDay').value,
+        zone: document.getElementById('zone').value,
+        notes: document.getElementById('notes').value.trim() || null,
+        photo_url: newPhotoUrl
+      }).eq('id', editingHuntId);
+      if (uErr){ setStatus('Could not save changes: ' + uErr.message, true); return; }
+      await supabaseClient.from('hunt_participants').delete().eq('hunt_id', editingHuntId);
+      await supabaseClient.from('hunt_species').delete().eq('hunt_id', editingHuntId);
+      const { error: pErr } = await supabaseClient.from('hunt_participants').insert(
+        hunters.map(name => ({
+          hunt_id: editingHuntId,
+          hunter_name: name,
+          user_id: (currentDisplayName && name.toLowerCase() === currentDisplayName.toLowerCase()) ? currentUser.id : null
+        })));
+      if (pErr){ setStatus('Changes saved, but hunters did not save: ' + pErr.message, true); }
+      const speciesRows = SPECIES.filter(s => counts[s.id] > 0)
+        .map(s => ({ hunt_id: editingHuntId, species: s.id, count: counts[s.id] }));
+      if (speciesRows.length){
+        const { error: sErr } = await supabaseClient.from('hunt_species').insert(speciesRows);
+        if (sErr){ setStatus('Changes saved, but species counts did not save: ' + sErr.message, true); }
+      }
+      await loadHunts();
+      setStatus('');
+      showToast(`Updated — ${total} birds on ${fmtDate(dateVal)} ✓`);
+      cancelEdit();
+      scrollToId('history');
+      return;
     }
 
     setStatus('Saving hunt…');
@@ -512,6 +680,7 @@ document.getElementById('huntForm').addEventListener('submit', async e=>{
       .from('hunts')
       .insert([{
         hunt_date: dateVal,
+        owner_id: currentUser.id,
         location: document.getElementById('location').value.trim() || null,
         time_of_day: document.getElementById('timeOfDay').value,
         zone: document.getElementById('zone').value,
@@ -525,7 +694,11 @@ document.getElementById('huntForm').addEventListener('submit', async e=>{
 
     const { error: pErr } = await supabaseClient
       .from('hunt_participants')
-      .insert(hunters.map(name => ({ hunt_id: huntId, hunter_name: name })));
+      .insert(hunters.map(name => ({
+        hunt_id: huntId,
+        hunter_name: name,
+        user_id: (currentDisplayName && name.toLowerCase() === currentDisplayName.toLowerCase()) ? currentUser.id : null
+      })));
     if (pErr){ setStatus('Hunt saved, but hunters did not save: ' + pErr.message, true); }
 
     const speciesRows = SPECIES.filter(s => counts[s.id] > 0)
@@ -551,8 +724,363 @@ document.getElementById('huntForm').addEventListener('submit', async e=>{
     setStatus('Something went wrong saving: ' + (err.message || err), true);
   }finally{
     saving = false;
-    document.getElementById('saveBtn').disabled = false;
+    document.getElementById('saveBtn').disabled = !currentUser;
   }
+});
+
+// ---- Accounts: email/password via Supabase Auth ----
+// Email confirmation stays OFF in the dashboard until Resend custom SMTP
+// is configured (once the domain is registered). With confirmation off,
+// signUp signs the user straight in; when confirmation is flipped on
+// later, signUp returns no session and the user confirms by email first —
+// the code below handles both, so nothing changes here.
+async function initAuth(){
+  const { data } = await supabaseClient.auth.getSession();
+  handleSession(data.session);
+  supabaseClient.auth.onAuthStateChange((_event, session) => handleSession(session));
+}
+
+async function handleSession(session){
+  currentUser = session?.user || null;
+  currentDisplayName = null;
+  if (currentUser){
+    await ensureProfile();
+  } else {
+    hunters = []; renderHunters();
+  }
+  updateAuthUI();
+  renderAll();
+  // Pre-add the signed-in user's name as a hunter chip (removable)
+  if (currentUser && currentDisplayName && !hunters.length){
+    hunters = [currentDisplayName];
+    renderHunters();
+  }
+}
+
+async function ensureProfile(){
+  // Load the profile; create it on first sign-in.
+  const { data } = await supabaseClient.from('profiles')
+    .select('display_name').eq('id', currentUser.id).maybeSingle();
+  if (data && data.display_name){
+    currentDisplayName = data.display_name;
+    return;
+  }
+  const meta = currentUser.user_metadata || {};
+  const suggested = (meta.full_name || meta.name || '').trim() || currentUser.email.split('@')[0];
+  if (!meta.full_name && !meta.name){
+    // No name on the account — ask once.
+    document.getElementById('displayNameInput').value = suggested;
+    document.getElementById('namePrompt').style.display = 'flex';
+    return;
+  }
+  await saveProfile(suggested);
+}
+
+async function saveProfile(name){
+  const clean = (name || '').trim();
+  if (!clean || !currentUser) return;
+  const { error } = await supabaseClient.from('profiles')
+    .upsert({ id: currentUser.id, display_name: clean });
+  if (error){ console.error('Profile save error:', error); return; }
+  currentDisplayName = clean;
+  document.getElementById('namePrompt').style.display = 'none';
+  updateAuthUI();
+  renderAll();
+}
+
+function authStatus(msg, isError){
+  const el = document.getElementById('authStatus');
+  el.textContent = msg || '';
+  el.classList.toggle('error', !!isError);
+}
+
+function updateAuthUI(){
+  const signedIn = !!currentUser;
+  document.getElementById('authSignedOut').style.display = signedIn ? 'none' : 'block';
+  document.getElementById('authSignedIn').style.display = signedIn ? 'flex' : 'none';
+  document.getElementById('signedOutNote').style.display = signedIn ? 'none' : 'block';
+  document.getElementById('signedInName').textContent =
+    currentDisplayName || (currentUser ? currentUser.email : '');
+  const mineOpt = document.querySelector('#exportScope option[value="mine"]');
+  if (mineOpt) mineOpt.disabled = !signedIn;
+  if (!signedIn && document.getElementById('exportScope').value === 'mine')
+    document.getElementById('exportScope').value = 'group';
+  document.getElementById('bookFilterWrap').style.display = signedIn ? 'inline-flex' : 'none';
+  // Gate the log form: signed out means read-only board.
+  document.getElementById('huntForm').querySelectorAll('input, select, textarea, button').forEach(el => {
+    el.disabled = !signedIn;
+  });
+}
+
+document.getElementById('signUpBtn').addEventListener('click', async ()=>{
+  const email = document.getElementById('authEmail').value.trim();
+  const password = document.getElementById('authPassword').value;
+  if(!email || !password){ authStatus('Enter an email and a password first.', true); return; }
+  if(password.length < 6){ authStatus('Password must be at least 6 characters.', true); return; }
+  authStatus('Creating your account…');
+  const { data, error } = await supabaseClient.auth.signUp({ email, password });
+  if(error){ authStatus(error.message, true); return; }
+  if(data.session){ authStatus('Account created — you are signed in.'); }
+  else { authStatus('Account created — check your email for the confirmation link, then sign in.'); }
+});
+
+document.getElementById('signInBtn').addEventListener('click', async ()=>{
+  const email = document.getElementById('authEmail').value.trim();
+  const password = document.getElementById('authPassword').value;
+  if(!email || !password){ authStatus('Enter your email and password.', true); return; }
+  authStatus('Signing in…');
+  const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+  if(error){ authStatus(error.message, true); return; }
+  authStatus('');
+});
+
+document.getElementById('signOutBtn').addEventListener('click', async ()=>{
+  await supabaseClient.auth.signOut();
+});
+
+document.getElementById('forgotBtn').addEventListener('click', async ()=>{
+  const email = document.getElementById('authEmail').value.trim();
+  if(!email){ authStatus('Enter your email above first, then tap "Forgot password?".', true); return; }
+  const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
+    redirectTo: window.location.origin + window.location.pathname
+  });
+  if(error){ authStatus(error.message, true); return; }
+  authStatus('If password-reset emails are live, a reset link is on its way. Until the email sender is set up, ask Ian to reset your password by hand.');
+});
+
+document.getElementById('saveNameBtn').addEventListener('click', async ()=>{
+  await saveProfile(document.getElementById('displayNameInput').value);
+  if(currentDisplayName && !hunters.length){ hunters = [currentDisplayName]; renderHunters(); }
+});
+
+// ---- Edit / delete your own hunts (owner-only; legacy hunts have no owner) ----
+function startEdit(huntId){
+  const h = allHunts.find(x=>x.id===huntId);
+  if(!h || !currentUser || h.owner_id !== currentUser.id) return;
+  editingHuntId = huntId;
+  editingPhotoUrl = h.photo_url || null;
+  document.getElementById('date').value = h.date;
+  document.getElementById('timeOfDay').value = h.time || 'Morning — sunrise';
+  document.getElementById('location').value = h.location || '';
+  document.getElementById('zone').value = h.zone || 'West Zone';
+  document.getElementById('notes').value = h.notes || '';
+  hunters = [...h.hunters]; renderHunters();
+  SPECIES.forEach(s=>counts[s.id]=h.counts[s.id]||0); renderSpeciesGrid();
+  photoInput.value = '';
+  if(h.photo_url){
+    document.getElementById('photoImg').src = h.photo_url;
+    document.getElementById('photoPreview').style.display = 'block';
+    document.getElementById('photoName').textContent = 'Current photo — pick a new one to replace it.';
+  } else {
+    document.getElementById('photoPreview').style.display = 'none';
+    document.getElementById('photoName').textContent = 'No photo yet — JPG or PNG, up to 5 MB.';
+  }
+  document.getElementById('saveBtn').textContent = 'Save changes';
+  document.getElementById('resetBtn').textContent = 'Cancel edit';
+  setStatus('Editing this hunt — save to update it.');
+  scrollToId('log');
+}
+
+function cancelEdit(){
+  editingHuntId = null;
+  editingPhotoUrl = null;
+  document.getElementById('saveBtn').textContent = 'Save Hunt to Log →';
+  document.getElementById('resetBtn').textContent = 'Clear counts';
+  hunters = []; SPECIES.forEach(s=>counts[s.id]=0);
+  document.getElementById('huntForm').reset();
+  setToday();
+  document.getElementById('photoPreview').style.display = 'none';
+  document.getElementById('photoName').textContent = 'No photo yet — JPG or PNG, up to 5 MB.';
+  setStatus('');
+  renderSpeciesGrid(); renderHunters();
+}
+
+async function deleteHunt(huntId){
+  const h = allHunts.find(x=>x.id===huntId);
+  if(!h || !currentUser || h.owner_id !== currentUser.id) return;
+  if(!confirm('Delete this hunt? This cannot be undone.')) return;
+  const { error } = await supabaseClient.from('hunts').delete().eq('id', huntId);
+  if(error){ showToast('Could not delete: ' + error.message); return; }
+  await loadHunts();
+  showToast('Hunt deleted');
+}
+
+// ---- Export: CSV + JSON, built entirely in the browser ----
+function exportScopeHunts(){
+  const hunts = huntsInSeason();
+  const scope = document.getElementById('exportScope').value;
+  if(scope === 'mine' && currentUser) return hunts.filter(h => h.owner_id === currentUser.id);
+  return hunts;
+}
+function downloadFile(filename, content, mime){
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(url); a.remove(); }, 500);
+}
+function csvCell(v){
+  const s = String(v ?? '');
+  return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function exportCSV(){
+  const hunts = exportScopeHunts();
+  const scope = document.getElementById('exportScope').value;
+  const header = ['Date','Location','Zone','Time of day','Hunters','Notes','Photo URL','Logged by',
+    ...SPECIES.map(s=>s.name)];
+  const rows = hunts.map(h => [
+    h.date, h.location || '', h.zone || '', h.time || '',
+    h.hunters.join('; '), h.notes || '', h.photo_url || '',
+    h.owner_id ? (profilesById[h.owner_id] || '') : '',
+    ...SPECIES.map(s => h.counts[s.id] || 0)
+  ].map(csvCell).join(','));
+  const csv = [header.map(csvCell).join(','), ...rows].join('\n');
+  downloadFile(`harvest-tracker-${currentSeasonKey()}-${scope === 'mine' ? 'my-hunts' : 'group'}.csv`, csv, 'text/csv');
+  showToast(`Exported ${hunts.length} hunt${hunts.length===1?'':'s'} as CSV`);
+}
+function exportJSON(){
+  const hunts = exportScopeHunts();
+  const scope = document.getElementById('exportScope').value;
+  const data = hunts.map(h => ({
+    id: h.id, date: h.date, location: h.location, zone: h.zone,
+    time_of_day: h.time, notes: h.notes, photo_url: h.photo_url,
+    logged_by: h.owner_id ? (profilesById[h.owner_id] || null) : null,
+    owner_id: h.owner_id || null,
+    participants: h.hunters,
+    species: Object.fromEntries(SPECIES.map(s => [s.id, h.counts[s.id] || 0]))
+  }));
+  downloadFile(`harvest-tracker-${currentSeasonKey()}-${scope === 'mine' ? 'my-hunts' : 'group'}.json`,
+    JSON.stringify(data, null, 2), 'application/json');
+  showToast(`Exported ${hunts.length} hunt${hunts.length===1?'':'s'} as JSON`);
+}
+
+document.getElementById('exportCsvBtn').addEventListener('click', exportCSV);
+document.getElementById('exportJsonBtn').addEventListener('click', exportJSON);
+
+// ---- Season book: print-friendly view + separate cover, both US Letter ----
+// No Lulu API ordering: the buyer saves both PDFs and orders on lulu.com
+// with their own account and card (see the order box in the book view).
+function bookHunts(){
+  let hunts = [...huntsInSeason()].sort((a,b)=> a.date.localeCompare(b.date) || (a.id||'').localeCompare(b.id||''));
+  const mineOnly = document.getElementById('bookMineOnly').checked;
+  if(mineOnly && currentUser){
+    hunts = hunts.filter(h => h.owner_id === currentUser.id || (h.participantUserIds||[]).includes(currentUser.id));
+  }
+  return hunts;
+}
+function bestHunt(hunts){
+  let best = null;
+  hunts.forEach(h => { if(!best || totalOf(h.counts) > totalOf(best.counts)) best = h; });
+  return best;
+}
+function bookCoverHTML(hunts, season, total, top, best){
+  const dateRange = hunts.length ? fmtDate(hunts[0].date) + ' – ' + fmtDate(hunts[hunts.length-1].date) : 'No hunts yet';
+  return `<section class="book-page book-cover">
+    <div class="eyebrow">🦆 Louisiana • Mississippi Flyway</div>
+    <h1>Louisiana<br>Harvest Tracker</h1>
+    <div class="book-season">${escapeHTML(season.label)} Season</div>
+    ${best && best.photo_url ? `<img class="book-cover-photo" src="${escapeHTML(best.photo_url)}" alt="Best hunt photo" loading="eager">` : ''}
+    <div class="book-cover-stats"><b>${total}</b> birds &nbsp;•&nbsp; <b>${hunts.length}</b> hunt${hunts.length===1?'':'s'} &nbsp;•&nbsp; <b>${top && top.v ? top.s.name : '—'}</b></div>
+    <div class="book-cover-dates">${escapeHTML(dateRange)}</div>
+  </section>`;
+}
+function renderBook(){
+  const hunts = bookHunts();
+  const season = SEASONS[currentSeasonKey()];
+  const total = hunts.reduce((a,h)=>a+totalOf(h.counts),0);
+  const agg={}; SPECIES.forEach(s=>agg[s.id]=0);
+  hunts.forEach(h=>{ for(const k in h.counts) agg[k]=(agg[k]||0)+h.counts[k]; });
+  const top = SPECIES.map(s=>({s,v:agg[s.id]||0})).sort((a,b)=>b.v-a.v)[0];
+  const best = bestHunt(hunts);
+  const days={}; hunts.forEach(h=>h.hunters.forEach(n=>days[n]=(days[n]||0)+1));
+  const leaders=Object.entries(days).sort((a,b)=>b[1]-a[1]);
+  const pages = [];
+  // Cover page (also the standalone cover PDF)
+  pages.push(bookCoverHTML(hunts, season, total, top, best));
+  // Season summary
+  pages.push(`<section class="book-page">
+    <h2>Season summary</h2>
+    <p class="book-sub">${escapeHTML(season.label)} • ${hunts.length} hunt${hunts.length===1?'':'s'} • ${total} birds</p>
+    <h3>By species</h3>
+    ${SPECIES.filter(s=>agg[s.id]>0).sort((a,b)=>agg[b.id]-agg[a.id]).map(s=>`<div class="book-line"><span>${s.name}</span><b>${agg[s.id]}</b></div>`).join('') || '<p>No birds yet.</p>'}
+    <h3>Leaderboard — days hunted</h3>
+    ${leaders.map(([n,v])=>`<div class="book-line"><span>${escapeHTML(n)}</span><b>${v} day${v===1?'':'s'}</b></div>`).join('') || '<p>No hunters yet.</p>'}
+    <h3>Best day</h3>
+    ${best ? `<p>${fmtDate(best.date)} — ${escapeHTML(best.location)||'No location'} — <b>${totalOf(best.counts)} birds</b> (${escapeHTML(best.hunters.join(', '))})</p>` : '<p>No hunts yet.</p>'}
+  </section>`);
+  // One page per hunt, oldest first
+  hunts.forEach(h=>{
+    const tot=totalOf(h.counts);
+    const tags=SPECIES.filter(s=>(h.counts[s.id]||0)>0).map(s=>`<span class="tag"><b>${h.counts[s.id]}×</b> ${s.name}</span>`).join('');
+    pages.push(`<section class="book-page">
+      <h2>${fmtDate(h.date)}</h2>
+      <p class="book-sub">${escapeHTML(h.location)||'No location'}${h.zone?' • '+escapeHTML(h.zone):''}${h.time?' • '+escapeHTML(h.time):''}</p>
+      ${h.photo_url ? `<img class="book-photo" src="${escapeHTML(h.photo_url)}" alt="Hunt photo" loading="eager">` : ''}
+      <div class="book-total">${tot} bird${tot===1?'':'s'}</div>
+      <p><b>Hunters:</b> ${escapeHTML(h.hunters.join(', ')) || '—'}</p>
+      <div class="tags">${tags||'<span class="tag">No birds recorded</span>'}</div>
+      ${h.notes?`<p class="book-notes">${escapeHTML(h.notes)}</p>`:''}
+    </section>`);
+  });
+  // Closing page
+  const topHunter = leaders[0];
+  pages.push(`<section class="book-page book-closing">
+    <h2>Season's best</h2>
+    <p><b>Best day:</b> ${best ? fmtDate(best.date)+' — '+totalOf(best.counts)+' birds' : '—'}</p>
+    <p><b>Top hunter:</b> ${topHunter ? escapeHTML(topHunter[0])+' — '+topHunter[1]+' day'+(topHunter[1]===1?'':'s') : '—'}</p>
+    <p><b>Top species:</b> ${top && top.v ? top.s.name+' — '+top.v+' birds' : '—'}</p>
+    <p><b>Season total:</b> ${total} birds over ${hunts.length} hunt${hunts.length===1?'':'s'}.</p>
+    <p class="book-sub">See you next season. 🦆</p>
+  </section>`);
+  document.getElementById('bookPages').innerHTML = pages.join('');
+}
+function renderCover(){
+  const hunts = bookHunts();
+  const season = SEASONS[currentSeasonKey()];
+  const total = hunts.reduce((a,h)=>a+totalOf(h.counts),0);
+  const agg={}; SPECIES.forEach(s=>agg[s.id]=0);
+  hunts.forEach(h=>{ for(const k in h.counts) agg[k]=(agg[k]||0)+h.counts[k]; });
+  const top = SPECIES.map(s=>({s,v:agg[s.id]||0})).sort((a,b)=>b.v-a.v)[0];
+  document.getElementById('coverPage').innerHTML = bookCoverHTML(hunts, season, total, top, bestHunt(hunts));
+}
+function openBook(){
+  renderBook();
+  document.body.classList.add('view-book');
+  document.body.classList.remove('view-cover');
+  window.scrollTo(0,0);
+}
+function closeBook(){
+  document.body.classList.remove('view-book');
+}
+function openCover(){
+  renderCover();
+  document.body.classList.add('view-cover');
+  document.body.classList.remove('view-book');
+  window.scrollTo(0,0);
+}
+function waitForImages(container, done){
+  const imgs = [...container.querySelectorAll('img')].filter(img => !img.complete);
+  if(!imgs.length){ done(); return; }
+  let finished = false;
+  const finish = ()=>{ if(!finished){ finished = true; done(); } };
+  imgs.forEach(img => { img.addEventListener('load', finish, {once:true}); img.addEventListener('error', finish, {once:true}); });
+  setTimeout(finish, 1500);
+}
+
+document.getElementById('bookBtn').addEventListener('click', openBook);
+document.getElementById('bookBackBtn').addEventListener('click', closeBook);
+document.getElementById('bookMineOnly').addEventListener('change', renderBook);
+document.getElementById('printBookBtn').addEventListener('click', ()=>{
+  waitForImages(document.getElementById('bookPages'), ()=>window.print());
+});
+document.getElementById('saveCoverBtn').addEventListener('click', ()=>{
+  openCover();
+  waitForImages(document.getElementById('coverPage'), ()=>window.print());
+});
+document.getElementById('coverBackBtn').addEventListener('click', openBook);
+document.getElementById('coverPrintBtn').addEventListener('click', ()=>{
+  waitForImages(document.getElementById('coverPage'), ()=>window.print());
 });
 
 function setToday(){
@@ -563,6 +1091,7 @@ function setToday(){
 
 setToday();
 renderSpeciesGrid(); renderHunters();
+initAuth();
 loadHunts();
 </script>
 </body>

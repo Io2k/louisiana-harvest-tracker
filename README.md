@@ -5,7 +5,9 @@ hunts save to Supabase and load from the database on every visit.
 
 ## Live
 
-- App: Cloudflare Pages (project to be created by the parent agent)
+- App: https://louisiana-harvest-tracker.pages.dev (Cloudflare Pages,
+  auto-deploys from GitHub `main`)
+- GitHub: Io2k/louisiana-harvest-tracker
 - Supabase project: `louisiana-harvest-tracker` (ref `wmqvzljpaydydidnvvbe`)
 - Supabase URL: https://wmqvzljpaydydidnvvbe.supabase.co
 
@@ -18,6 +20,14 @@ hunts save to Supabase and load from the database on every visit.
   append-only), the public `hunt-photos` storage bucket, and the seed of
   Doug Summerlin's Nov 26 morning haul (3 BW teal, 2 GW teal, 1 wood duck,
   1 shoveler, 2 scaup).
+- `supabase/002_accounts.sql` — v2 accounts migration (run after 001):
+  `hunts.owner_id`, `hunt_participants.user_id`, `profiles` table; RLS
+  becomes owner-only insert/edit/delete (participants/species checked
+  through the parent hunt); photo uploads become authenticated-only
+  (public read stays). Legacy hunts with `owner_id` NULL stay readable
+  and uneditable.
+- `plans/v2-accounts-export-book.md` — the v2 design plan (accounts,
+  export, season book, Lulu handoff).
 
 ## How it works
 
@@ -25,10 +35,45 @@ hunts save to Supabase and load from the database on every visit.
   quick-add), 12 Louisiana species tap counters, optional photo, notes.
 - **Photo:** tap "Add a photo" — on a phone it offers the camera. Images only,
   under 5 MB. On save the photo uploads FIRST to the `hunt-photos` bucket at
-  `hunts/<random-uuid>/<timestamp>-<filename>`, then the hunt row is inserted
+  `hunts/<user-id>/<random-uuid>/<timestamp>-<filename>`, then the hunt row is inserted
   with the photo's public URL, then participants and species rows. No photo
   picked means `photo_url` stays null. The photo shows on the hunt's card in
   the history list.
+- **Accounts (v2):** Supabase Auth email/password. Sign-up / sign-in in the
+  header; the log form is disabled until signed in, the board stays public
+  to read. Email confirmation stays OFF in the dashboard until Resend custom
+  SMTP is configured (domain registered + verified) — with confirmation off,
+  sign-up signs the user straight in; when confirmation is flipped on later,
+  sign-up asks the user to confirm by email first, and the same code handles
+  both. "Forgot password" calls `resetPasswordForEmail` — it only actually
+  sends once Resend is live; until then Ian resets passwords by hand in the
+  dashboard. First sign-in creates a `profiles` row (display name from the
+  account, or asked once). The signed-in user's name is pre-added as a
+  hunter chip. Owners can edit/delete their own hunts (Edit button opens
+  the form prefilled; Delete asks first). Doug's seeded hunt has no owner,
+  so it stays readable and uneditable.
+- **Export (v2):** "Export CSV" / "Export JSON" in the history card header,
+  built entirely in the browser (Blob + temporary download link, no server).
+  CSV is one row per hunt with species as columns; JSON is the full nested
+  backup (participants, species, photo URL, ids). A scope picker offers
+  "Whole group log" (default) or "My hunts" (signed-in only). Export follows
+  the season picker; filenames like
+  `harvest-tracker-2026-27-my-hunts.csv`. Photos are URLs only, no zip.
+- **Season book (v2):** "Make the season book" opens a book view built from
+  the same season-filtered data — cover (season, totals, top species, best
+  photo), season summary (totals, species breakdown, leaderboard, best day),
+  one page per hunt in date order, closing "season's best" page. A checkbox
+  "Only hunts I was in" filters to the signed-in user's hunts. "Print /
+  Save as PDF" calls `window.print()` with print CSS (US Letter, one hunt
+  per page). Photos load eager so they print.
+- **Printed book via Lulu (v2, no API ordering):** the hunter ordering the
+  book pays for it — there is no Lulu API integration, no backend, and no
+  Lulu account on Ian's side. The app hands the buyer TWO print-ready
+  PDFs: the **interior** ("Print / Save as PDF" in the book view) and the
+  **cover** ("Save cover as PDF" — one US Letter page with the title,
+  season, and the season's best photo). The buyer downloads both PDFs,
+  uploads them at https://www.lulu.com, and orders with their own Lulu
+  account and card.
 - **Views:** everything on the page (hero stats, history, species breakdown,
   hunter leaderboard, group-limit bar) is computed from live database rows.
   Nothing is hardcoded — the seed data lives in the database, not the page.
