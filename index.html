@@ -72,7 +72,14 @@
   .tab{border:1px solid var(--line);background:var(--surface);padding:10px 16px;border-radius:999px;font-weight:700;cursor:pointer}
   .tab.active{background:var(--ink);color:var(--bg);border-color:var(--ink)}
   .grid{display:grid;grid-template-columns:1.05fr .95fr;gap:var(--s4);align-items:start}
-  @media(max-width:860px){.grid{grid-template-columns:1fr}}
+  /* Desktop: log + history in column 1, species + leaderboard in column 2 */
+  #log{grid-column:1}
+  #history{grid-column:1}
+  #species{grid-column:2}
+  #leaderboardCard{grid-column:2}
+  @media(max-width:860px){.grid{grid-template-columns:1fr}
+    /* Phone: single column, stacked in DOM order under hunt history */
+    #log,#history,#species,#leaderboardCard{grid-column:auto}}
   .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
   .card-head{padding:var(--s4) var(--s4) 0;display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
   .card-head h2{font-family:Georgia,serif;font-size:20px;margin:0;line-height:1.15}
@@ -372,7 +379,7 @@
     <div style="display:grid;gap:16px">
       <section class="card" id="history">
         <div class="card-head"><div><h2>Hunt history</h2><p id="historySub">Most recent first</p></div><span class="badge" id="historyBadge">0 hunts</span></div>
-        <div class="export-bar">
+        <div class="export-bar" id="exportBar">
           <select id="exportScope" aria-label="Export scope">
             <option value="group">Whole group log</option>
             <option value="mine">My hunts</option>
@@ -389,7 +396,7 @@
         <div class="bars" id="speciesBars"></div>
       </section>
 
-      <section class="card">
+      <section class="card" id="leaderboardCard">
         <div class="card-head"><div><h2>Hunter leaderboard</h2><p>Days hunted — friendly bragging rights only.</p></div></div>
         <div class="bars" id="leaderboard"></div>
       </section>
@@ -895,6 +902,9 @@ function updateAuthUI(){
   // visible so visitors can sign in.
   document.getElementById('log').style.display = signedIn ? '' : 'none';
   document.getElementById('logTab').style.display = signedIn ? '' : 'none';
+  // Signed out visitors get no export or season-book options — hunt
+  // history is a read-only list of public hunts for them.
+  document.getElementById('exportBar').style.display = signedIn ? '' : 'none';
   renderPhotoThumbs();
 }
 
