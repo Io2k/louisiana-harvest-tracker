@@ -194,10 +194,12 @@
       <div>
         <label>Hunt photo (optional)</label>
         <div class="photo-pick">
-          <button type="button" class="btn btn-ghost" id="photoBtn">📸 Replace photo</button>
+          <button type="button" class="btn btn-ghost" id="photoBtn">📸 Take a photo</button>
+          <button type="button" class="btn btn-ghost" id="photoFileBtn">🖼 Choose a file</button>
           <span class="hint" id="photoName">No photo yet — JPG or PNG, up to 5 MB.</span>
         </div>
         <input type="file" id="photoInput" accept="image/*" capture="environment">
+        <input type="file" id="photoFileInput" accept="image/*">
         <div class="photo-preview" id="photoPreview">
           <img id="photoImg" alt="Hunt photo preview">
           <div style="margin-top:6px"><button type="button" class="btn btn-ghost" id="photoRemoveBtn">Remove photo</button></div>
@@ -394,24 +396,30 @@ document.getElementById('hunterInput').addEventListener('keydown',e=>{ if(e.key=
 document.querySelectorAll('[data-quick]').forEach(b=>b.addEventListener('click',()=>addHunter(b.dataset.quick)));
 document.getElementById('cancelEditBtn').addEventListener('click', cancelEdit);
 
-// ---- Photo picker (same flow as the main app) ----
+// ---- Photo picker (same flow as the main app): camera button opens the camera, file button opens the library/files chooser ----
 const photoInput = document.getElementById('photoInput');
+const photoFileInput = document.getElementById('photoFileInput');
 document.getElementById('photoBtn').addEventListener('click',()=>photoInput.click());
-photoInput.addEventListener('change',()=>{
-  const file = photoInput.files[0];
+document.getElementById('photoFileBtn').addEventListener('click',()=>photoFileInput.click());
+function selectedPhotoFile(){ return photoInput.files[0] || photoFileInput.files[0] || null; }
+function clearPhotoInputs(){ photoInput.value=''; photoFileInput.value=''; }
+function handlePhotoFile(file, otherInput){
   const preview = document.getElementById('photoPreview');
   if (!file){ preview.style.display='none'; document.getElementById('photoName').textContent='No photo yet — JPG or PNG, up to 5 MB.'; return; }
-  if (!file.type.startsWith('image/')){ setStatus('That file is not an image — pick a JPG or PNG.', true); photoInput.value=''; preview.style.display='none'; return; }
-  if (file.size > MAX_PHOTO_BYTES){ setStatus('Photo must be under 5 MB.', true); photoInput.value=''; preview.style.display='none'; return; }
+  if (!file.type.startsWith('image/')){ setStatus('That file is not an image — pick a JPG or PNG.', true); clearPhotoInputs(); preview.style.display='none'; return; }
+  if (file.size > MAX_PHOTO_BYTES){ setStatus('Photo must be under 5 MB.', true); clearPhotoInputs(); preview.style.display='none'; return; }
   setStatus('');
   removePhoto = false;
+  if (otherInput) otherInput.value='';
   document.getElementById('photoName').textContent = file.name + ' (' + (file.size/1024/1024).toFixed(1) + ' MB)';
   const reader = new FileReader();
   reader.onload = e => { document.getElementById('photoImg').src = e.target.result; preview.style.display='block'; };
   reader.readAsDataURL(file);
-});
+}
+photoInput.addEventListener('change',()=>handlePhotoFile(photoInput.files[0], photoFileInput));
+photoFileInput.addEventListener('change',()=>handlePhotoFile(photoFileInput.files[0], photoInput));
 document.getElementById('photoRemoveBtn').addEventListener('click',()=>{
-  photoInput.value='';
+  clearPhotoInputs();
   document.getElementById('photoPreview').style.display='none';
   if (editingPhotoUrl){ removePhoto = true; document.getElementById('photoName').textContent='Photo will be removed when you save.'; }
   else { document.getElementById('photoName').textContent='No photo yet — JPG or PNG, up to 5 MB.'; }
@@ -429,7 +437,7 @@ function startEdit(){
   document.getElementById('notes').value = hunt.notes || '';
   hunters = [...hunt.hunters]; renderHunters();
   SPECIES.forEach(s=>counts[s.id]=hunt.counts[s.id]||0); renderSpeciesGrid();
-  photoInput.value = '';
+  clearPhotoInputs();
   if(hunt.photo_url){
     document.getElementById('photoImg').src = hunt.photo_url;
     document.getElementById('photoPreview').style.display = 'block';
@@ -446,7 +454,7 @@ function startEdit(){
 
 function cancelEdit(){
   removePhoto = false;
-  photoInput.value = '';
+  clearPhotoInputs();
   setStatus('');
   state = 'detail';
   render();
@@ -466,7 +474,7 @@ document.getElementById('editForm').addEventListener('submit', async e=>{
   document.getElementById('saveEditBtn').disabled = true;
   try{
     let newPhotoUrl = removePhoto ? null : editingPhotoUrl;
-    const file = photoInput.files[0];
+    const file = selectedPhotoFile();
     if (file){
       if (!file.type.startsWith('image/')){ setStatus('That file is not an image — pick a JPG or PNG.', true); return; }
       if (file.size > MAX_PHOTO_BYTES){ setStatus('Photo must be under 5 MB.', true); return; }
