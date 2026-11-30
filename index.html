@@ -120,6 +120,17 @@
   .tag{font-size:12.5px;font-weight:700;background:var(--chip);padding:6px 8px;border-radius:999px}
   .tag b{color:var(--brass)}
   .hunt-foot{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);font-size:13px;color:var(--muted)}
+  /* Hunt history: compact list + detail view */
+  .hunt-row{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;cursor:pointer;color:var(--ink)}
+  .hunt-row:hover{border-color:var(--brass)}
+  .hunt-row-main{display:grid;gap:1px;min-width:0}
+  .hunt-row-date{font-weight:900;font-family:Georgia,serif;font-size:16px}
+  .hunt-row-loc,.hunt-row-hunters{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hunt-row-total{text-align:center;flex:none}
+  .hunt-row-total b{font-size:22px;line-height:1;display:block;font-family:Georgia,serif}
+  .hunt-row-total span{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:800}
+  .hunt-detail{display:grid;gap:12px}
+  .no-photo{border:1px dashed var(--line);border-radius:12px;padding:18px;text-align:center;color:var(--muted);font-weight:700;margin:0}
   /* Chart */
   .bars{padding:16px 18px 18px;display:grid;gap:11px}
   .bar-row{display:grid;grid-template-columns:130px 1fr 28px;gap:10px;align-items:center;font-size:13px}
@@ -434,6 +445,7 @@ let currentDisplayName = null;
 let profilesById = {};       // user id -> display name
 let editingHuntId = null;    // hunt id being edited, or null for a new hunt
 let editingPhotoUrl = null;  // existing photo kept when editing without a new pick
+let selectedHuntId = null;   // hunt id open in the detail view, or null for the list
 
 function escapeHTML(str){
   return String(str ?? '').replace(/[&<>'"]/g, tag => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[tag] || tag));
@@ -568,6 +580,34 @@ async function loadHunts(){
   }
 }
 
+// ---- Hunt history: compact list, tap a row for the detail view ----
+function selectHunt(huntId){
+  selectedHuntId = huntId;
+  renderAll();
+}
+function showHuntList(){
+  selectedHuntId = null;
+  renderAll();
+}
+function huntDetailHTML(h){
+  const tot=totalOf(h.counts);
+  const isMine = currentUser && h.owner_id && h.owner_id === currentUser.id;
+  const tags=SPECIES.filter(s=>(h.counts[s.id]||0)>0).map(s=>`<span class="tag"><b>${h.counts[s.id]}×</b> ${s.name}</span>`).join('');
+  const av=h.hunters.map(n=>`<span class="avatar"><i>${escapeHTML(initials(n))}</i>${escapeHTML(n)}</span>`).join('');
+  const photo = h.photo_url ? `<img class="hunt-photo" src="${escapeHTML(h.photo_url)}" alt="Hunt photo">` : `<p class="no-photo">No photo for this hunt</p>`;
+  const perHunter = h.hunters.length ? (tot/h.hunters.length).toFixed(1) + ' / hunter' : '';
+  const loggedBy = h.owner_id && profilesById[h.owner_id] ? 'Logged by ' + escapeHTML(profilesById[h.owner_id]) : '';
+  return `<div class="hunt-detail">
+    <div><button type="button" class="btn btn-ghost" onclick="showHuntList()">← Back to list</button></div>
+    ${photo}
+    <div class="hunt-top"><div><div class="hunt-date">${fmtDate(h.date)}</div><div class="hunt-loc">${escapeHTML(h.location)||'No location'}${h.zone?' • '+escapeHTML(h.zone):''}${h.time?' • '+escapeHTML(h.time):''}</div></div><div class="total-bubble"><b>${tot}</b><span>Birds</span></div></div>
+    <div class="tags">${tags||'<span class="tag">No birds recorded</span>'}</div>
+    <div class="avatars">${av}</div>
+    ${h.notes?`<p style="margin:0;font-size:13.5px;color:var(--muted)">${escapeHTML(h.notes)}</p>`:''}
+    <div class="hunt-foot" style="margin-top:0"><span>${h.hunters.length} hunter${h.hunters.length===1?'':'s'}${perHunter?' • '+perHunter:''}${loggedBy?' • '+loggedBy:''}</span>${isMine ? `<span class="hunt-actions"><button type="button" onclick="startEdit('${h.id}')">Edit</button><button type="button" class="danger" onclick="deleteHunt('${h.id}')">Delete</button></span>` : ''}</div>
+  </div>`;
+}
+
 function renderAll(){
   const hunts = huntsInSeason();
   const agg={}; SPECIES.forEach(s=>agg[s.id]=0);
@@ -581,25 +621,19 @@ function renderAll(){
   document.getElementById('statTop').textContent= top && top.v? top.s.name : '—';
   document.getElementById('statTopSub').textContent= top && top.v? `${top.v} birds this season` : 'most harvested';
   document.getElementById('historyBadge').textContent=`${hunts.length} hunt${hunts.length===1?'':'s'}`;
-  // Hunt list
+  // Hunt history: compact list, or the detail view for one selected hunt
   const list=document.getElementById('huntList');
+  const selected = selectedHuntId ? hunts.find(h=>h.id===selectedHuntId) : null;
+  if(selectedHuntId && !selected) selectedHuntId = null; // selected hunt left this season (or was deleted)
   if(!hunts.length){ list.innerHTML='<p style="padding:12px;color:var(--muted)">No hunts yet this season — log your first one on the left.</p>'; }
+  else if(selected){ list.innerHTML = huntDetailHTML(selected); }
   else{
     list.innerHTML=hunts.map(h=>{
       const tot=totalOf(h.counts);
-      const isMine = currentUser && h.owner_id && h.owner_id === currentUser.id;
-      const tags=SPECIES.filter(s=>(h.counts[s.id]||0)>0).map(s=>`<span class="tag"><b>${h.counts[s.id]}×</b> ${s.name}</span>`).join('');
-      const av=h.hunters.map(n=>`<span class="avatar"><i>${escapeHTML(initials(n))}</i>${escapeHTML(n)}</span>`).join('');
-      const photo = h.photo_url ? `<img class="hunt-photo" src="${escapeHTML(h.photo_url)}" alt="Hunt photo" loading="lazy">` : '';
-      const perHunter = h.hunters.length ? (tot/h.hunters.length).toFixed(1) + ' / hunter' : '';
-      return `<article class="hunt">
-        ${photo}
-        <div class="hunt-top"><div><div class="hunt-date">${fmtDate(h.date)}</div><div class="hunt-loc">${escapeHTML(h.location)||'No location'}${h.zone?' • '+escapeHTML(h.zone):''}${h.time?' • '+escapeHTML(h.time):''}</div></div><div class="total-bubble"><b>${tot}</b><span>Birds</span></div></div>
-        <div class="avatars">${av}</div>
-        <div class="tags">${tags||'<span class="tag">No birds recorded</span>'}</div>
-        ${h.notes?`<p style="margin:10px 0 0;font-size:13.5px;color:var(--muted)">${escapeHTML(h.notes)}</p>`:''}
-        <div class="hunt-foot"><span>${h.hunters.length} hunter${h.hunters.length===1?'':'s'}${perHunter?' • '+perHunter:''}${h.owner_id && profilesById[h.owner_id] ? ' • Logged by ' + escapeHTML(profilesById[h.owner_id]) : ''}</span>${isMine ? `<span class="hunt-actions"><button type="button" onclick="startEdit('${h.id}')">Edit</button><button type="button" class="danger" onclick="deleteHunt('${h.id}')">Delete</button></span>` : ''}</div>
-      </article>`;
+      return `<button type="button" class="hunt-row" onclick="selectHunt('${h.id}')">
+        <span class="hunt-row-main"><span class="hunt-row-date">${fmtDate(h.date)}</span><span class="hunt-row-loc">${escapeHTML(h.location)||'No location'}${h.zone?' • '+escapeHTML(h.zone):''}</span><span class="hunt-row-hunters">${escapeHTML(h.hunters.join(', '))||'No hunters'}</span></span>
+        <span class="hunt-row-total"><b>${tot}</b><span>bird${tot===1?'':'s'}</span></span>
+      </button>`;
     }).join('');
   }
   // Species bars
