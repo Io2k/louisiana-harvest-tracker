@@ -272,8 +272,11 @@ function uuid(){
     return v.toString(16);
   });
 }
+// App admin (Ian) can edit any hunt, including legacy hunts with no owner
+const ADMIN_EMAIL = 'ianoliver2k@gmail.com';
 function isOwner(){
-  return !!(currentUser && hunt && hunt.owner_id && hunt.owner_id === currentUser.id);
+  if (!currentUser || !hunt) return false;
+  return hunt.owner_id === currentUser.id || currentUser.email === ADMIN_EMAIL;
 }
 
 // ---- Render: one state at a time ----
