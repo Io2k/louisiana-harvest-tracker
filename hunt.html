@@ -56,6 +56,9 @@
   .card-head h2{font-family:Georgia,serif;font-size:20px;margin:0;line-height:1.15}
   .card-head p{margin:4px 0 0;color:var(--muted);font-size:14px}
   .badge{font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:800;background:var(--chip);padding:6px 9px;border-radius:999px;white-space:nowrap}
+  .private-pill{font-size:10px;letter-spacing:.08em;text-transform:uppercase;font-weight:800;background:var(--surface2);border:1px solid var(--line);color:var(--muted);padding:4px 7px;border-radius:999px;white-space:nowrap;vertical-align:middle}
+  .public-toggle{display:flex;gap:10px;align-items:flex-start;font-size:14px;font-weight:700;cursor:pointer;line-height:1.4}
+  .public-toggle input{width:22px;height:22px;flex:none;margin-top:1px;accent-color:var(--green)}
   .form{padding:var(--s4);display:grid;gap:var(--s4)}
   label{font-size:13px;font-weight:800;letter-spacing:.02em;display:block;margin-bottom:6px}
   .hint{font-size:12px;color:var(--muted);font-weight:400;margin-top:2px}
@@ -229,6 +232,11 @@
 
       <div><label for="notes">Notes (optional)</label><textarea id="notes" placeholder="Wind, decoys, dog work, banded bird, who shot what…"></textarea></div>
 
+      <div>
+        <label class="public-toggle"><input type="checkbox" id="publicCheck"> <span>Make this hunt public — show it on the public board</span></label>
+        <div class="hint">Private hunts only appear in your own history. Public hunts appear on the board for everyone to see.</div>
+      </div>
+
       <p class="status" id="saveStatus"></p>
       <button type="submit" class="btn btn-primary" id="saveEditBtn" style="width:100%;font-size:16px;padding:15px">Save changes</button>
       <button type="button" class="btn btn-ghost" id="cancelEditBtn" style="width:100%">Cancel</button>
@@ -333,9 +341,10 @@ function detailHTML(h){
     : `<p class="no-photo">No photo for this hunt</p>`;
   const perHunter = h.hunters.length ? (tot/h.hunters.length).toFixed(1) + ' / hunter' : '';
   const loggedBy = h.owner_id && profilesById[h.owner_id] ? 'Logged by ' + escapeHTML(profilesById[h.owner_id]) : '';
+  const visBadge = h.is_public ? '' : ' <span class="private-pill">Private</span>';
   return `<div class="hunt-detail">
     ${gallery}
-    <div class="hunt-top"><div><div class="hunt-date">${fmtDate(h.date)}</div><div class="hunt-loc">${escapeHTML(h.location)||'No location'}${h.zone?' • '+escapeHTML(h.zone):''}${h.time?' • '+escapeHTML(h.time):''}</div></div><div class="total-bubble"><b>${tot}</b><span>Bird${tot===1?'':'s'}</span></div></div>
+    <div class="hunt-top"><div><div class="hunt-date">${fmtDate(h.date)}${visBadge}</div><div class="hunt-loc">${escapeHTML(h.location)||'No location'}${h.zone?' • '+escapeHTML(h.zone):''}${h.time?' • '+escapeHTML(h.time):''}</div></div><div class="total-bubble"><b>${tot}</b><span>Bird${tot===1?'':'s'}</span></div></div>
     <div class="tags">${tags||'<span class="tag">No birds recorded</span>'}</div>
     <div class="avatars">${av}</div>
     ${h.notes?`<p style="margin:0;font-size:13.5px;color:var(--muted)">${escapeHTML(h.notes)}</p>`:''}
@@ -371,6 +380,7 @@ async function loadHunt(){
       time: row.time_of_day,
       notes: row.notes,
       photos: (row.photo_urls && row.photo_urls.length ? row.photo_urls : (row.photo_url ? [row.photo_url] : [])),
+      is_public: row.is_public ?? true,
       owner_id: row.owner_id || null,
       hunters: (pRes.data||[]).map(p=>p.hunter_name),
       participantUserIds: (pRes.data||[]).map(p=>p.user_id).filter(Boolean),
@@ -504,6 +514,7 @@ function startEdit(){
   document.getElementById('notes').value = hunt.notes || '';
   hunters = [...hunt.hunters]; renderHunters();
   SPECIES.forEach(s=>counts[s.id]=hunt.counts[s.id]||0); renderSpeciesGrid();
+  document.getElementById('publicCheck').checked = !!hunt.is_public;
   photoItems = (hunt.photos||[]).map(url=>({kind:'url', url}));
   clearPhotoInputs();
   renderPhotoThumbs();
@@ -549,7 +560,8 @@ document.getElementById('editForm').addEventListener('submit', async e=>{
       time_of_day: document.getElementById('timeOfDay').value,
       zone: document.getElementById('zone').value,
       notes: document.getElementById('notes').value.trim() || null,
-      photo_urls: photoUrls
+      photo_urls: photoUrls,
+      is_public: document.getElementById('publicCheck').checked
     }).eq('id', hunt.id);
     if (uErr){ setStatus('Could not save changes: ' + uErr.message, true); return; }
     await supabaseClient.from('hunt_participants').delete().eq('hunt_id', hunt.id);

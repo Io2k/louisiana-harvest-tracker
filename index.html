@@ -75,6 +75,9 @@
   .card-head h2{font-family:Georgia,serif;font-size:20px;margin:0;line-height:1.15}
   .card-head p{margin:4px 0 0;color:var(--muted);font-size:14px}
   .badge{font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:800;background:var(--chip);padding:6px 9px;border-radius:999px;white-space:nowrap}
+  .private-pill{font-size:10px;letter-spacing:.08em;text-transform:uppercase;font-weight:800;background:var(--surface2);border:1px solid var(--line);color:var(--muted);padding:4px 7px;border-radius:999px;white-space:nowrap;vertical-align:middle}
+  .public-toggle{display:flex;gap:10px;align-items:flex-start;font-size:14px;font-weight:700;cursor:pointer;line-height:1.4}
+  .public-toggle input{width:22px;height:22px;flex:none;margin-top:1px;accent-color:var(--green)}
   .form{padding:var(--s4);display:grid;gap:var(--s4)}
   label{font-size:13px;font-weight:800;letter-spacing:.02em;display:block;margin-bottom:6px}
   .hint{font-size:12px;color:var(--muted);font-weight:400;margin-top:2px}
@@ -293,7 +296,7 @@
   </div>
 
   <div class="toolbar" role="tablist" aria-label="Views">
-    <button class="tab active" onclick="scrollToId('log')">+ Log a Hunt</button>
+    <button class="tab active" id="logTab" onclick="scrollToId('log')">+ Log a Hunt</button>
     <button class="tab" onclick="scrollToId('history')">Hunt History</button>
     <button class="tab" onclick="scrollToId('species')">Season by Species</button>
   </div>
@@ -355,6 +358,11 @@
         </div>
 
         <div><label for="notes">Notes (optional)</label><textarea id="notes" placeholder="Wind, decoys, dog work, banded bird, who shot what…"></textarea></div>
+
+        <div>
+          <label class="public-toggle"><input type="checkbox" id="publicCheck"> <span>Make this hunt public — show it on the public board</span></label>
+          <div class="hint">Private hunts only appear in your own history. Public hunts appear on the board for everyone to see.</div>
+        </div>
 
         <p class="status" id="saveStatus"></p>
         <button type="submit" class="btn btn-primary" id="saveBtn" style="width:100%;font-size:16px;padding:15px">Save Hunt to Log →</button>
@@ -646,6 +654,7 @@ async function loadHunts(){
       time: row.time_of_day,
       notes: row.notes,
       photos: (row.photo_urls && row.photo_urls.length ? row.photo_urls : (row.photo_url ? [row.photo_url] : [])),
+      is_public: row.is_public ?? true,
       owner_id: row.owner_id || null,
       hunters: parts.filter(p=>p.hunt_id===row.id).map(p=>p.hunter_name),
       participantUserIds: parts.filter(p=>p.hunt_id===row.id).map(p=>p.user_id).filter(Boolean),
@@ -673,12 +682,17 @@ function renderAll(){
   document.getElementById('historyBadge').textContent=`${hunts.length} hunt${hunts.length===1?'':'s'}`;
   // Hunt history: compact list — each row links to its own detail page
   const list=document.getElementById('huntList');
-  if(!hunts.length){ list.innerHTML='<p style="padding:12px;color:var(--muted)">No hunts yet this season — log your first one on the left.</p>'; }
+  if(!hunts.length){
+    list.innerHTML = currentUser
+      ? '<p style="padding:12px;color:var(--muted)">No hunts yet this season — log your first one on the left.</p>'
+      : '<p style="padding:12px;color:var(--muted)">No public hunts yet this season — hunts are private by default and only hunts marked public appear here. Sign in to log yours.</p>';
+  }
   else{
     list.innerHTML=hunts.map(h=>{
       const tot=totalOf(h.counts);
+      const visBadge = h.is_public ? '' : ' <span class="private-pill">Private</span>';
       return `<a class="hunt-row" href="hunt.html?id=${encodeURIComponent(h.id)}">
-        <span class="hunt-row-main"><span class="hunt-row-date">${fmtDate(h.date)}</span><span class="hunt-row-loc">${escapeHTML(h.location)||'No location'}${h.zone?' • '+escapeHTML(h.zone):''}</span><span class="hunt-row-hunters">${escapeHTML(h.hunters.join(', '))||'No hunters'}</span></span>
+        <span class="hunt-row-main"><span class="hunt-row-date">${fmtDate(h.date)}${visBadge}</span><span class="hunt-row-loc">${escapeHTML(h.location)||'No location'}${h.zone?' • '+escapeHTML(h.zone):''}</span><span class="hunt-row-hunters">${escapeHTML(h.hunters.join(', '))||'No hunters'}</span></span>
         <span class="hunt-row-total"><b>${tot}</b><span>bird${tot===1?'':'s'}</span></span>
       </a>`;
     }).join('');
@@ -726,7 +740,8 @@ document.getElementById('huntForm').addEventListener('submit', async e=>{
         time_of_day: document.getElementById('timeOfDay').value,
         zone: document.getElementById('zone').value,
         notes: document.getElementById('notes').value.trim() || null,
-        photo_urls: photoUrls
+        photo_urls: photoUrls,
+        is_public: document.getElementById('publicCheck').checked
       }).eq('id', editingHuntId);
       if (uErr){ setStatus('Could not save changes: ' + uErr.message, true); return; }
       await supabaseClient.from('hunt_participants').delete().eq('hunt_id', editingHuntId);
@@ -762,7 +777,8 @@ document.getElementById('huntForm').addEventListener('submit', async e=>{
         time_of_day: document.getElementById('timeOfDay').value,
         zone: document.getElementById('zone').value,
         notes: document.getElementById('notes').value.trim() || null,
-        photo_urls: photoUrls
+        photo_urls: photoUrls,
+        is_public: document.getElementById('publicCheck').checked
       }])
       .select('id')
       .single();
@@ -822,6 +838,7 @@ async function handleSession(session){
   if (currentUser){
     await ensureProfile();
   } else {
+    if (editingHuntId) cancelEdit();
     hunters = []; renderHunters();
   }
   updateAuthUI();
@@ -882,10 +899,11 @@ function updateAuthUI(){
   if (!signedIn && document.getElementById('exportScope').value === 'mine')
     document.getElementById('exportScope').value = 'group';
   document.getElementById('bookFilterWrap').style.display = signedIn ? 'inline-flex' : 'none';
-  // Gate the log form: signed out means read-only board.
-  document.getElementById('huntForm').querySelectorAll('input, select, textarea, button').forEach(el => {
-    el.disabled = !signedIn;
-  });
+  // Signed out visitors see only the public board: the log form and its
+  // tab are hidden entirely (not just greyed out). The auth bar stays
+  // visible so visitors can sign in.
+  document.getElementById('log').style.display = signedIn ? '' : 'none';
+  document.getElementById('logTab').style.display = signedIn ? '' : 'none';
   renderPhotoThumbs();
 }
 
@@ -942,6 +960,7 @@ function startEdit(huntId){
   document.getElementById('notes').value = h.notes || '';
   hunters = [...h.hunters]; renderHunters();
   SPECIES.forEach(s=>counts[s.id]=h.counts[s.id]||0); renderSpeciesGrid();
+  document.getElementById('publicCheck').checked = !!h.is_public;
   photoItems = (h.photos||[]).map(url=>({kind:'url', url}));
   clearPhotoInputs();
   renderPhotoThumbs();
