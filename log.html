@@ -237,14 +237,55 @@
     .book-page:last-child{page-break-after:auto}
     *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   }
-  .page-narrow{max-width:720px;margin:0 auto}
-  #signedInLine{padding:0 var(--s4) var(--s2);font-size:14px;color:var(--muted)}
-  #signedOutMsg{padding:0 var(--s4) var(--s4)}
+  #signedInLine{font-size:14px;color:var(--muted)}
+  #signedOutMsg{font-size:14px;color:var(--muted)}
   .linklike{background:none;border:0;padding:0;color:var(--green2);font-weight:700;cursor:pointer;text-decoration:underline;min-height:0}
 </style>
 </head>
 <body>
-  <div class="wrap page-narrow">
+  <div class="wrap">
+  <!-- HERO -->
+  <header class="hero">
+    <div class="hero-top">
+      <div>
+        <div class="eyebrow">🦆 Eunice • Acadiana • Mississippi Flyway</div>
+        <h1>Louisiana<br><span>Harvest Tracker</span></h1>
+        <p>Log every hunt in under a minute — who was in the blind, where you hunted, and exactly how many of each duck you brought home.</p>
+      </div>
+      <div class="season-pill">
+        <span style="font-weight:800;font-size:13px">SEASON</span>
+        <span style="font-weight:800">2026–27</span>
+      </div>
+    </div>
+
+    <div class="hero-art" aria-hidden="true">
+      <svg viewBox="0 0 1200 140" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+        <path d="M0 95 Q200 75 400 90 T800 85 T1200 92 L1200 140 L0 140 Z" fill="#0F2318" opacity=".55"/>
+        <path d="M0 108 Q250 95 500 105 T1000 102 L1200 106 L1200 140 L0 140 Z" fill="#0A1A12"/>
+        <!-- reeds -->
+        <g stroke="#0A1A12" stroke-width="3" fill="none" opacity=".9"><path d="M40 140 Q45 80 35 55"/><path d="M70 140 Q75 85 85 60"/><path d="M1080 140 Q1075 80 1090 50"/><path d="M1120 140 Q1130 90 1115 65"/><path d="M180 140 Q185 95 175 75"/><path d="M1020 140 Q1015 95 1030 70"/></g>
+        <!-- ducks silhouette -->
+        <g fill="#0E1F16"><path d="M520 28 l14-6 6 6-8 2-4 6-3-6z"/><path d="M580 18 l16-7 7 7-9 2-5 7-3-7z"/><path d="M640 32 l13-5 5 5-7 2-4 5-2-5z"/><path d="M470 42 l11-4 4 4-6 2-3 4-2-4z"/></g>
+        <circle cx="960" cy="38" r="26" fill="#E8A33D" opacity=".9"/>
+      </svg>
+    </div>
+
+    <div class="hero-stats">
+      <div class="hstat"><span>Total Birds</span><b id="statTotal">0</b><small id="statTotalSub">this season</small></div>
+      <div class="hstat"><span>Hunts Logged</span><b id="statHunts">0</b><small>days in the blind</small></div>
+      <div class="hstat"><span>Avg / Hunt</span><b id="statAvg">0</b><small>birds per outing</small></div>
+      <div class="hstat"><span>Top Species</span><b id="statTop" style="font-size:20px;line-height:1.1;padding-top:4px">—</b><small id="statTopSub">most harvested</small></div>
+    </div>
+  </header>
+
+  <div class="auth-bar" id="authBar" style="display:none">
+    <div id="signedOutMsg" style="display:none">
+      <p style="margin:0 0 10px">Sign in to log a hunt — your account keeps your hunts separate from everyone else's.</p>
+      <a class="btn btn-green" href="./" style="text-decoration:none">Go to sign in</a>
+    </div>
+    <div id="signedInLine" style="display:none">Signed in as <b id="signedInName"></b> • <button type="button" class="linklike" id="signOutBtn">Sign out</button></div>
+  </div>
+
     <div class="toolbar" role="tablist" aria-label="Views">
       <button class="tab active" id="logTab">+ Log a Hunt</button>
       <button class="tab" onclick="location.href='./'">Hunt History</button>
@@ -254,11 +295,6 @@
         <div><h2>Log a hunt</h2><p>Tap + / − for each species. Totals and limits update live.</p></div>
         <span class="badge">New Entry</span>
       </div>
-      <div id="signedOutMsg" style="display:none">
-        <p>Sign in to log a hunt — your account keeps your hunts separate from everyone else's.</p>
-        <a class="btn btn-green" href="./" style="text-decoration:none">Go to sign in</a>
-      </div>
-      <div id="signedInLine" style="display:none">Signed in as <b id="signedInName"></b> • <button type="button" class="linklike" id="signOutBtn">Sign out</button></div>
       <form class="form" id="huntForm" style="display:none">
         <div class="row2">
           <div><label for="date">Date of hunt *</label><input type="date" id="date" required></div>
@@ -282,7 +318,10 @@
         </div>
 
         <div>
-          <label style="margin-bottom:8px">Ducks harvested — by species</label>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
+            <label style="margin-bottom:0">Ducks harvested — by species</label>
+            <select id="entrySpeciesSort" aria-label="Sort species"><option value="most" selected>Most harvested</option><option value="fewest">Fewest harvested</option><option value="az">A–Z</option></select>
+          </div>
           <div class="species-grid" id="speciesGrid"></div>
         </div>
 
@@ -347,6 +386,7 @@ const SPECIES = [
 
 let hunters = [];
 let counts = {}; SPECIES.forEach(s=>counts[s.id]=0);
+let speciesTotals = {}; let entrySortMode = 'most';
 let saving = false;
 let currentUser = null;
 let currentDisplayName = null;
@@ -378,7 +418,7 @@ function setToday(){
 
 function renderSpeciesGrid(){
   const grid=document.getElementById('speciesGrid');
-  grid.innerHTML=SPECIES.map(s=>`
+  grid.innerHTML=speciesOrder().map(s=>`
     <div class="sp">
       <div class="sp-top"><div><div class="sp-name">${s.name}</div><div class="sp-code">${s.code}</div></div></div>
       <div class="stepper">
@@ -388,6 +428,44 @@ function renderSpeciesGrid(){
       </div>
     </div>`).join('');
   updateLimit();
+}
+
+// Order the entry list by the signed-in user's own past harvests.
+function speciesOrder(){
+  const idx = {}; SPECIES.forEach((s,i)=>idx[s.id]=i);
+  const list = [...SPECIES];
+  if (entrySortMode === 'az') return list.sort((a,b)=>a.name.localeCompare(b.name));
+  if (entrySortMode === 'fewest') return list.sort((a,b)=> (speciesTotals[a.id]||0)-(speciesTotals[b.id]||0) || idx[a.id]-idx[b.id]);
+  return list.sort((a,b)=> (speciesTotals[b.id]||0)-(speciesTotals[a.id]||0) || idx[a.id]-idx[b.id]);
+}
+
+async function loadSpeciesTotals(){
+  if (!currentUser) return;
+  const { data: hunts } = await supabaseClient.from('hunts').select('id').eq('owner_id', currentUser.id);
+  if (!hunts || !hunts.length){ speciesTotals = {}; renderSpeciesGrid(); return; }
+  const { data: sp } = await supabaseClient.from('hunt_species').select('species,count').in('hunt_id', hunts.map(h=>h.id));
+  speciesTotals = {};
+  (sp||[]).forEach(r=>{ speciesTotals[r.species]=(speciesTotals[r.species]||0)+(r.count||0); });
+  renderSpeciesGrid();
+}
+
+// Header stats (group-wide, current season) so this page matches the board.
+async function loadHeaderStats(){
+  const { data: hunts } = await supabaseClient.from('hunts').select('id,date');
+  if (!hunts) return;
+  const inSeason = hunts.filter(h => h.date >= '2026-09-01' && h.date <= '2027-03-31');
+  let total = 0; const agg = {};
+  if (inSeason.length){
+    const { data: sp } = await supabaseClient.from('hunt_species').select('species,count').in('hunt_id', inSeason.map(h=>h.id));
+    (sp||[]).forEach(r=>{ total += r.count||0; agg[r.species]=(agg[r.species]||0)+(r.count||0); });
+  }
+  const top = Object.entries(agg).sort((a,b)=>b[1]-a[1])[0];
+  document.getElementById('statTotal').textContent = total;
+  document.getElementById('statHunts').textContent = inSeason.length;
+  document.getElementById('statAvg').textContent = inSeason.length ? (total/inSeason.length).toFixed(1) : '0';
+  const topName = top ? (SPECIES.find(s=>s.id===top[0])||{}).name : null;
+  document.getElementById('statTop').textContent = top && top[1] ? topName : '—';
+  document.getElementById('statTopSub').textContent = top && top[1] ? `${top[1]} birds this season` : 'most harvested';
 }
 function changeCount(id,delta){ counts[id]=Math.max(0,(counts[id]||0)+delta); const el=document.getElementById('count-'+id); if(el){ el.textContent=counts[id]; el.classList.toggle('zero',counts[id]===0);} updateLimit(); }
 function updateLimit(){
@@ -566,12 +644,16 @@ document.getElementById('huntForm').addEventListener('submit', async e=>{
   }
 });
 
+document.getElementById('entrySpeciesSort').addEventListener('change', e=>{ entrySortMode = e.target.value; renderSpeciesGrid(); });
+
 // ---- Session: form only shows when signed in ----
 async function handleSession(session){
   currentUser = session?.user || null;
   currentDisplayName = null;
+  document.getElementById('authBar').style.display = 'block';
   document.getElementById('huntForm').style.display = currentUser ? '' : 'none';
   document.getElementById('logTab').style.display = currentUser ? '' : 'none';
+  if (currentUser) loadSpeciesTotals();
   document.getElementById('signedOutMsg').style.display = currentUser ? 'none' : 'block';
   document.getElementById('signedInLine').style.display = currentUser ? 'block' : 'none';
   if (currentUser){
@@ -593,7 +675,7 @@ document.getElementById('signOutBtn').addEventListener('click', async ()=>{
 });
 
 setToday();
-renderSpeciesGrid(); renderHunters(); renderPhotoThumbs(); loadQuickAdd();
+renderSpeciesGrid(); renderHunters(); renderPhotoThumbs(); loadQuickAdd(); loadHeaderStats();
 supabaseClient.auth.getSession().then(({ data }) => handleSession(data.session));
 supabaseClient.auth.onAuthStateChange((_event, session) => handleSession(session));
 </script>

@@ -321,7 +321,7 @@
 
     <div class="col" id="colSide">
       <section class="card" id="species">
-        <div class="card-head"><div><h2>Season by species</h2><p id="speciesSub">Where your birds are coming from this year.</p></div><div style="display:flex;gap:8px;align-items:center"><select id="speciesSort" aria-label="Sort species"><option value="most" selected>Most birds</option><option value="fewest">Fewest birds</option><option value="az">A–Z</option></select><span class="badge" id="seasonBadge">2026–27</span></div></div>
+        <div class="card-head"><div><h2>Season by species</h2><p id="speciesSub">Where your birds are coming from this year.</p></div><span class="badge" id="seasonBadge">2026–27</span></div>
         <div class="bars" id="speciesBars"></div>
       </section>
 
@@ -426,8 +426,6 @@ document.getElementById('seasonSelect').addEventListener('change',()=>{
   if(document.body.classList.contains('view-cover')) renderCover();
 });
 
-document.getElementById('speciesSort').addEventListener('change', renderAll);
-
 // ---- Load from Supabase ----
 async function loadHunts(){
   try{
@@ -513,8 +511,7 @@ function renderAll(){
   }
   // Species bars
   const max=Math.max(1,...Object.values(myAgg));
-  const sortMode=document.getElementById('speciesSort').value;
-  const sorted=SPECIES.map(s=>({s,v:myAgg[s.id]||0})).filter(x=>x.v>0).sort((a,b)=> sortMode==='fewest' ? a.v-b.v : sortMode==='az' ? a.s.name.localeCompare(b.s.name) : b.v-a.v);
+  const sorted=SPECIES.map(s=>({s,v:myAgg[s.id]||0})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
   document.getElementById('speciesBars').innerHTML= sorted.length? sorted.map(({s,v})=>`<div class="bar-row"><span style="font-weight:700">${s.name}</span><div class="bar-track"><div class="bar-fill ${s.color}" style="width:${Math.round(v/max*100)}%"></div></div><b>${v}</b></div>`).join('') : '<p style="color:var(--muted)">No birds yet.</p>';
   // Leaderboard by days hunted
   const days={}; historyHunts.forEach(h=>h.hunters.forEach(n=>days[n]=(days[n]||0)+1));

@@ -207,7 +207,10 @@
       </div>
 
       <div>
-        <label style="margin-bottom:8px">Ducks harvested — by species</label>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
+          <label style="margin-bottom:0">Ducks harvested — by species</label>
+          <select id="entrySpeciesSort" aria-label="Sort species"><option value="most" selected>Most harvested</option><option value="fewest">Fewest harvested</option><option value="az">A–Z</option></select>
+        </div>
         <div class="species-grid" id="speciesGrid"></div>
       </div>
 
@@ -277,6 +280,7 @@ let huntId = null;        // ?id= from the URL
 let state = 'loading';    // loading | detail | edit | notfound | deleted | error
 let hunters = [];
 let counts = {}; SPECIES.forEach(s=>counts[s.id]=0);
+let speciesTotals = {}; let entrySortMode = 'most';
 let saving = false;
 let currentUser = null;
 let currentDisplayName = null;
@@ -397,7 +401,7 @@ async function loadHunt(){
 // ---- Edit form: same fields and save shape as the main app's log form ----
 function renderSpeciesGrid(){
   const grid=document.getElementById('speciesGrid');
-  grid.innerHTML=SPECIES.map(s=>`
+  grid.innerHTML=speciesOrder().map(s=>`
     <div class="sp">
       <div class="sp-top"><div><div class="sp-name">${s.name}</div><div class="sp-code">${s.code}</div></div></div>
       <div class="stepper">
@@ -407,6 +411,25 @@ function renderSpeciesGrid(){
       </div>
     </div>`).join('');
   updateLimit();
+}
+
+// Order the entry list by the signed-in user's own past harvests.
+function speciesOrder(){
+  const idx = {}; SPECIES.forEach((s,i)=>idx[s.id]=i);
+  const list = [...SPECIES];
+  if (entrySortMode === 'az') return list.sort((a,b)=>a.name.localeCompare(b.name));
+  if (entrySortMode === 'fewest') return list.sort((a,b)=> (speciesTotals[a.id]||0)-(speciesTotals[b.id]||0) || idx[a.id]-idx[b.id]);
+  return list.sort((a,b)=> (speciesTotals[b.id]||0)-(speciesTotals[a.id]||0) || idx[a.id]-idx[b.id]);
+}
+
+async function loadSpeciesTotals(){
+  if (!currentUser) return;
+  const { data: hunts } = await supabaseClient.from('hunts').select('id').eq('owner_id', currentUser.id);
+  if (!hunts || !hunts.length){ speciesTotals = {}; renderSpeciesGrid(); return; }
+  const { data: sp } = await supabaseClient.from('hunt_species').select('species,count').in('hunt_id', hunts.map(h=>h.id));
+  speciesTotals = {};
+  (sp||[]).forEach(r=>{ speciesTotals[r.species]=(speciesTotals[r.species]||0)+(r.count||0); });
+  renderSpeciesGrid();
 }
 function changeCount(id,delta){ counts[id]=Math.max(0,(counts[id]||0)+delta); const el=document.getElementById('count-'+id); if(el){ el.textContent=counts[id]; el.classList.toggle('zero',counts[id]===0);} updateLimit(); }
 function updateLimit(){
@@ -629,6 +652,7 @@ async function handleSession(session){
   currentDisplayName = null;
   if (currentUser){
     await ensureProfile();
+    loadSpeciesTotals();
   }
   updateAuthUI();
   render();
@@ -679,6 +703,7 @@ document.getElementById('signOutBtn').addEventListener('click', async ()=>{
   await supabaseClient.auth.signOut();
 });
 
+document.getElementById('entrySpeciesSort').addEventListener('change', e=>{ entrySortMode = e.target.value; renderSpeciesGrid(); });
 renderSpeciesGrid(); renderHunters(); loadQuickAdd();
 initAuth();
 loadHunt();
