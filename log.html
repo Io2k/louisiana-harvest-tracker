@@ -1,0 +1,585 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="canonical" href="https://harvest.applifyhq.com/log" />
+<link rel="icon" href="data:," />
+<title>Log a hunt — Louisiana Harvest Tracker</title>
+<script>
+  // Canonical host: pages.dev stays live as a Cloudflare fallback, but the
+  // app always presents as harvest.applifyhq.com. Redirect only when we
+  // actually arrived on a *.pages.dev host; applifyhq.com never redirects,
+  // so this cannot loop.
+  (function(){
+    if (typeof location !== 'undefined' && location.hostname.slice(-10) === '.pages.dev') {
+      location.replace('https://harvest.applifyhq.com' + location.pathname + location.search + location.hash);
+    }
+  })();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --bg:#F6F1E6; --bg2:#EDE6D6; --surface:#FFFEF9; --surface2:#F3EEDF;
+    --ink:#1C2B22; --muted:#6B7A6E; --line:#DDD3BB;
+    --green:#1E3D2E; --green2:#2A5A42; --moss:#5C7A4A;
+    --brass:#C07A1F; --brass2:#E8A33D; --orange:#D95D26;
+    --teal:#2A7A7A; --brown:#6B4A2F;
+    --chip:#EAF0E2; --danger:#B42318;
+    --shadow:0 10px 30px rgba(28,43,34,.10);
+    --radius:18px;
+    /* Spacing scale — every margin/padding/gap in the app uses one of these */
+    --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#101713; --bg2:#0D120F; --surface:#1A241E; --surface2:#222F27;
+      --ink:#EDE8D8; --muted:#9AA99E; --line:#2E3D33;
+      --green:#A8C3A0; --green2:#7FB08A; --chip:#243428;
+      --shadow:0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  /* Let grid children and form controls shrink below their intrinsic width — without this, the iOS date input's minimum width pushes the form card wider than a phone screen */
+  .grid>*,.form>*,.row2>*,.species-grid>*{min-width:0}
+  input,select,textarea{min-width:0}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:ui-sans-system,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;line-height:1.5;overflow-x:hidden}
+  a{color:var(--green2)}
+  button,input,select,textarea{font:inherit}
+  button,[role="button"]{min-height:44px}
+  button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 var(--s4) 48px;padding-left:max(var(--s4),env(safe-area-inset-left));padding-right:max(var(--s4),env(safe-area-inset-right))}
+  /* HERO */
+  .hero{position:relative;overflow:hidden;background:var(--green);color:#FFF8E6;margin:0 calc(-1 * var(--s4));padding:var(--s5) 20px 0;border-bottom:4px solid var(--brass)}
+  @media(prefers-color-scheme:dark){.hero{background:#16241C}}
+  .hero-top{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-start;position:relative;z-index:2}
+  .eyebrow{letter-spacing:.14em;text-transform:uppercase;font-size:11px;font-weight:800;color:var(--brass2)}
+  .hero h1{font-family:Georgia, 'Times New Roman', serif;font-size:clamp(34px,7vw,52px);line-height:.95;margin:8px 0 10px;font-weight:900;letter-spacing:-.02em}
+  .hero h1 span{color:var(--brass2)}
+  .hero p{max-width:560px;color:#E8DDC2;margin:0;font-size:16px;line-height:1.5}
+  .season-pill{display:flex;gap:8px;align-items:center;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);padding:4px 4px 4px 12px;border-radius:999px;backdrop-filter:blur(6px)}
+  .season-pill select{background:#FFF;color:#1C2B22;border:0;border-radius:999px;padding:10px 14px;font-weight:700}
+  .hero-art{margin:20px -20px 0;height:118px;position:relative}
+  .hero-art svg{width:100%;height:100%;display:block}
+  .hero-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:-8px;position:relative;z-index:2;padding-bottom:16px}
+  @media(max-width:700px){.hero-stats{grid-template-columns:1fr 1fr}}
+  .hstat{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:12px 14px}
+  .hstat b{font-size:26px;line-height:1;display:block;font-family:Georgia,serif}
+  .hstat span{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#D8CCA8;font-weight:700}
+  /* LAYOUT */
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:var(--s4) 0}
+  .tab{border:1px solid var(--line);background:var(--surface);padding:10px 16px;border-radius:999px;font-weight:700;cursor:pointer}
+  .tab.active{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .grid{display:grid;grid-template-columns:1.05fr .95fr;gap:var(--s4);align-items:start}
+  /* Desktop: two independent columns — log + history on the left, species + leaderboard on the right. Each column stacks its own cards, so the leaderboard sits right under Species no matter how long the hunt log gets. */
+  .col{display:grid;gap:var(--s4);align-content:start}
+  #colMain{grid-column:1}
+  #colSide{grid-column:2}
+  @media(max-width:860px){.grid{grid-template-columns:1fr}
+    /* Phone: single column, stacked in DOM order under hunt history */
+    #colMain,#colSide{grid-column:auto}}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
+  .card-head{padding:var(--s4) var(--s4) 0;display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+  .card-head h2{font-family:Georgia,serif;font-size:20px;margin:0;line-height:1.15}
+  .card-head p{margin:4px 0 0;color:var(--muted);font-size:14px}
+  .badge{font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:800;background:var(--chip);padding:6px 9px;border-radius:999px;white-space:nowrap}
+  .private-pill{font-size:10px;letter-spacing:.08em;text-transform:uppercase;font-weight:800;background:var(--surface2);border:1px solid var(--line);color:var(--muted);padding:4px 7px;border-radius:999px;white-space:nowrap;vertical-align:middle}
+  .public-toggle{display:flex;gap:10px;align-items:flex-start;font-size:14px;font-weight:700;cursor:pointer;line-height:1.4}
+  .public-toggle input{width:22px;height:22px;flex:none;margin-top:1px;accent-color:var(--green)}
+  .form{padding:var(--s4);display:grid;gap:var(--s4)}
+  label{font-size:13px;font-weight:800;letter-spacing:.02em;display:block;margin-bottom:6px}
+  .hint{font-size:12px;color:var(--muted);font-weight:400;margin-top:2px}
+  input[type="date"],input[type="text"],select,textarea{width:100%;border:1px solid var(--line);background:var(--surface2);border-radius:12px;padding:12px 14px;color:var(--ink)}
+  textarea{resize:vertical;min-height:72px}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:520px){.row2{grid-template-columns:1fr}}
+  .hunter-add{display:flex;gap:8px}
+  .hunter-add input{flex:1;min-width:0}
+  .btn{border:0;border-radius:12px;padding:12px 16px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+  .btn-primary{background:var(--brass);color:white}
+  .btn-green{background:var(--green);color:#FFF8E6}
+  @media(prefers-color-scheme:dark){.btn-green{background:#2F5D43;color:white}}
+  .btn-ghost{background:var(--surface2);border:1px solid var(--line);color:var(--ink)}
+  .btn:disabled{opacity:.55;cursor:not-allowed}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .chip{display:inline-flex;align-items:center;gap:8px;background:var(--chip);border:1px solid var(--line);padding:7px 8px 7px 10px;border-radius:999px;font-weight:700;font-size:14px}
+  .chip button{width:32px;height:32px;min-height:32px;border-radius:50%;border:0;background:rgba(0,0,0,.08);cursor:pointer;line-height:1}
+  .quick{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:8px}
+  .quick button{border:1px dashed var(--line);background:transparent;padding:7px 10px;border-radius:999px;font-size:13px;cursor:pointer;color:var(--muted);font-weight:700}
+  /* Species */
+  .species-grid{display:grid;grid-template-columns:1fr 1fr;gap:var(--s3)}
+  @media(max-width:480px){.species-grid{grid-template-columns:1fr}}
+  .sp{border:1px solid var(--line);border-radius:14px;padding:var(--s3);background:var(--surface)}
+  .sp-top{display:flex;justify-content:space-between;gap:8px}
+  .sp-name{font-weight:800;font-size:14px;line-height:1.2}
+  .sp-code{font-size:11px;color:var(--muted);font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+  .stepper{display:flex;align-items:center;gap:6px;margin-top:8px}
+  .stepper button{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--surface2);font-size:20px;font-weight:900;cursor:pointer;display:grid;place-items:center}
+  .stepper button:active{transform:scale(.96)}
+  .count{flex:1;text-align:center;font-size:22px;font-weight:900;font-family:Georgia,serif}
+  .count.zero{color:var(--muted);opacity:.55}
+  .limit-bar{height:10px;background:var(--surface2);border-radius:999px;overflow:hidden;border:1px solid var(--line)}
+  .limit-fill{height:100%;background:linear-gradient(90deg,var(--moss),var(--brass));transition:width .25s}
+  .limit-row{display:flex;justify-content:space-between;font-size:13px;font-weight:700}
+  /* Photo */
+  .photo-pick{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .photo-pick input[type="file"]{display:none}
+  .photo-thumbs{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+  .photo-thumbs:empty{display:none}
+  .photo-thumb{position:relative;width:96px;height:96px;border-radius:12px;overflow:hidden;border:1px solid var(--line);flex:none}
+  .photo-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .photo-thumb button{position:absolute;top:4px;right:4px;width:32px;height:32px;min-height:32px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:16px;line-height:1;cursor:pointer;display:grid;place-items:center}
+  .status{font-size:13px;color:var(--muted);text-align:center;min-height:18px;margin:0}
+  .status.error{color:var(--danger);font-weight:700}
+  /* Hunts */
+  .hunt-list{padding:var(--s3);display:grid;gap:var(--s3)}
+  .hunt{border:1px solid var(--line);border-radius:16px;padding:14px;background:var(--surface)}
+  .hunt-photo{width:100%;border-radius:12px;margin-bottom:0;display:block;max-height:260px;min-height:180px;object-fit:contain;background:var(--surface2);border:1px solid var(--line)}
+  .hunt-top{display:flex;justify-content:space-between;gap:12px}
+  .hunt-date{font-weight:900;font-family:Georgia,serif;font-size:17px;line-height:1.1}
+  .hunt-loc{color:var(--muted);font-size:13px}
+  .total-bubble{text-align:center;background:var(--green);color:#FFF8E6;border-radius:14px;padding:8px 12px;min-width:68px}
+  @media(prefers-color-scheme:dark){.total-bubble{background:#24382B}}
+  .total-bubble b{font-size:24px;line-height:1;display:block}
+  .total-bubble span{font-size:10px;letter-spacing:.1em;text-transform:uppercase;opacity:.8;font-weight:800}
+  .avatars{display:flex;gap:6px;flex-wrap:wrap;margin:0}
+  .avatar{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:700;background:var(--surface2);border:1px solid var(--line);padding:5px 9px 5px 5px;border-radius:999px}
+  .avatar i{width:26px;height:26px;border-radius:50%;background:var(--brass);color:white;display:grid;place-items:center;font-style:normal;font-size:11px;font-weight:900}
+  .tags{display:flex;flex-wrap:wrap;gap:6px}
+  .tag{font-size:12.5px;font-weight:700;background:var(--chip);padding:6px 8px;border-radius:999px}
+  .tag b{color:var(--brass)}
+  .hunt-foot{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:0;padding-top:12px;border-top:1px dashed var(--line);font-size:13px;color:var(--muted)}
+  /* Hunt history: compact list + detail view */
+  .hunt-row{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;cursor:pointer;color:var(--ink);text-decoration:none}
+  .hunt-row:hover{border-color:var(--brass)}
+  .hunt-row-main{display:grid;gap:1px;min-width:0}
+  .hunt-row-date{font-weight:900;font-family:Georgia,serif;font-size:16px}
+  .hunt-row-loc,.hunt-row-hunters{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hunt-row-total{text-align:center;flex:none}
+  .hunt-row-total b{font-size:22px;line-height:1;display:block;font-family:Georgia,serif}
+  .hunt-row-total span{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:800}
+  /* Chart */
+  .bars{padding:14px var(--s4) var(--s4);display:grid;gap:var(--s3)}
+  .bar-row{display:grid;grid-template-columns:130px 1fr 28px;gap:10px;align-items:center;font-size:13px}
+  @media(max-width:520px){.bar-row{grid-template-columns:102px 1fr 28px}}
+  .bar-track{height:12px;background:var(--surface2);border-radius:999px;overflow:hidden}
+  .bar-fill{height:100%;border-radius:999px;background:var(--green2)}
+  .bar-fill.alt{background:var(--brass)}
+  .bar-fill.teal{background:var(--teal)}
+  .toast{position:fixed;left:50%;transform:translateX(-50%) translateY(20px);bottom:max(18px,env(safe-area-inset-bottom));background:#16241C;color:#FFF8E6;padding:13px 16px;border-radius:999px;font-weight:800;box-shadow:0 10px 30px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:.25s;z-index:50;max-width:92vw;text-align:center}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  footer{margin-top:var(--s5);padding-top:var(--s3);border-top:1px solid var(--line);color:var(--muted);font-size:13px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  /* AUTH */
+  .auth-bar{margin:var(--s4) 0 0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:var(--s4)}
+  .auth-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .auth-row input[type="email"],.auth-row input[type="password"],.auth-row input[type="text"]{flex:1;min-width:150px}
+  .auth-links{margin-top:8px}
+  .linklike{background:none;border:0;color:var(--green2);font-weight:700;cursor:pointer;padding:6px 0;min-height:0;text-decoration:underline}
+  #authSignedIn{display:none;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+  #namePrompt{display:none;margin-top:10px}
+  #signedOutNote{margin:10px 0 0}
+  .auth-status{font-size:13px;color:var(--muted);min-height:18px}
+  .auth-status.error{color:var(--danger);font-weight:700}
+  /* EXPORT */
+  .export-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:var(--s3) var(--s4) 0}
+  .export-bar select{width:auto;padding:10px 12px}
+  /* BOOK + COVER */
+  #bookView,#coverView{display:none}
+  body.view-book .wrap{display:none}
+  body.view-book #bookView{display:block;max-width:860px;margin:0 auto;padding:16px}
+  body.view-cover .wrap,body.view-cover #bookView{display:none}
+  body.view-cover #coverView{display:block;max-width:860px;margin:0 auto;padding:16px}
+  .book-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:var(--s3)}
+  .book-filter{display:inline-flex;gap:6px;align-items:center;font-weight:700;font-size:14px}
+  .order-box{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:var(--s4);margin-bottom:var(--s4)}
+  .order-box h3{font-family:Georgia,serif;margin:0 0 6px}
+  .order-box ol{margin:8px 0 0;padding-left:20px}
+  .book-page{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:var(--s5);margin-bottom:var(--s4)}
+  .book-page h2{font-family:Georgia,serif;font-size:24px;margin:0 0 4px}
+  .book-page h3{font-family:Georgia,serif;margin:16px 0 6px}
+  .book-sub{color:var(--muted);margin:0 0 10px}
+  .book-line{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--line);font-weight:700}
+  .book-photo{width:100%;border-radius:12px;border:1px solid var(--line);display:block;max-height:420px;min-height:200px;object-fit:contain;background:var(--surface2);margin:12px 0}
+  .book-photos{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+  .book-photos .book-photo{margin:0;max-height:280px}
+  .book-total{font-family:Georgia,serif;font-size:24px;font-weight:900;margin:10px 0}
+  .book-notes{color:var(--muted);font-size:14px}
+  .book-cover{text-align:center;padding:40px var(--s5)}
+  .book-cover h1{font-family:Georgia,serif;font-size:clamp(36px,8vw,56px);line-height:.95;margin:10px 0}
+  .book-season{font-size:20px;font-weight:800;color:var(--brass);letter-spacing:.06em;text-transform:uppercase}
+  .book-cover-photo{width:100%;border-radius:12px;border:1px solid var(--line);display:block;max-height:460px;min-height:240px;object-fit:contain;background:var(--surface2);margin:16px 0}
+  .book-cover-stats{font-size:18px}
+  .book-cover-dates{color:var(--muted);margin-top:6px}
+  .book-closing{font-size:16px}
+  .hunt-actions{display:flex;gap:8px}
+  .hunt-actions button{border:1px solid var(--line);background:var(--surface2);border-radius:8px;padding:8px 12px;cursor:pointer;font-weight:700;font-size:13px;min-height:40px}
+  .hunt-actions button.danger{color:var(--danger)}
+  /* Small screens: buttons fill the row so nothing is cramped or clipped */
+  @media(max-width:520px){
+    .book-page{padding:20px 16px}
+    .book-cover{padding:32px 16px}
+    .auth-row .btn{flex:1 1 0}
+    .export-bar .btn{flex:1 1 40%}
+    .book-toolbar .btn{flex:1 1 40%}
+    .hunt-row{padding:12px}
+  }
+  @media print{
+    @page{size:Letter;margin:0.6in}
+    .wrap,.toast,.book-toolbar,.order-box{display:none!important}
+    #bookView,#coverView{display:none!important}
+    body.view-book #bookView{display:block!important;max-width:none;margin:0;padding:0}
+    body.view-cover #coverView{display:block!important;max-width:none;margin:0;padding:0}
+    .book-page{background:#fff!important;color:#000!important;border:0;border-radius:0;padding:0;margin:0;page-break-after:always;break-inside:avoid}
+    .book-page:last-child{page-break-after:auto}
+    *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  }
+  .page-narrow{max-width:720px;margin:0 auto}
+  .back-link{margin:0 0 12px}
+  .back-link a{text-decoration:none;font-weight:700}
+  #signedInLine{padding:0 var(--s4) var(--s2);font-size:14px;color:var(--muted)}
+  #signedOutMsg{padding:0 var(--s4) var(--s4)}
+  .linklike{background:none;border:0;padding:0;color:var(--green2);font-weight:700;cursor:pointer;text-decoration:underline;min-height:0}
+</style>
+</head>
+<body>
+  <div class="wrap page-narrow">
+    <p class="back-link"><a href="./">← Back to the board</a></p>
+    <section class="card" id="logCard">
+      <div class="card-head">
+        <div><h2>Log a hunt</h2><p>Tap + / − for each species. Totals and limits update live.</p></div>
+        <span class="badge">New Entry</span>
+      </div>
+      <div id="signedOutMsg" style="display:none">
+        <p>Sign in to log a hunt — your account keeps your hunts separate from everyone else's.</p>
+        <a class="btn btn-green" href="./" style="text-decoration:none">Go to sign in</a>
+      </div>
+      <div id="signedInLine" style="display:none">Signed in as <b id="signedInName"></b> • <button type="button" class="linklike" id="signOutBtn">Sign out</button></div>
+      <form class="form" id="huntForm" style="display:none">
+        <div class="row2">
+          <div><label for="date">Date of hunt *</label><input type="date" id="date" required></div>
+          <div><label for="timeOfDay">Shoot time</label><select id="timeOfDay"><option>Morning — sunrise</option><option>Afternoon</option><option>All day</option></select></div>
+        </div>
+
+        <div class="row2">
+          <div><label for="location">Location / Blind</label><input type="text" id="location" placeholder="e.g. Eunice — Rice Field, Blind 2"></div>
+          <div><label for="zone">Zone</label><select id="zone"><option>West Zone</option><option>East Zone</option><option>Coastal Zone</option></select></div>
+        </div>
+
+        <div>
+          <label>Who hunted? *</label>
+          <div class="hunter-add">
+            <input type="text" id="hunterInput" placeholder="Add a name — e.g. Doug Summerlin">
+            <button type="button" class="btn btn-green" id="addHunterBtn">Add</button>
+          </div>
+          <div class="quick"><span style="font-size:12px;font-weight:800;align-self:center">QUICK ADD:</span>
+            <button type="button" data-quick="Ian Oliver">Ian Oliver</button>
+            <button type="button" data-quick="Doug Summerlin">Doug Summerlin</button>
+            <button type="button" data-quick="Joseph Oliver">Joseph Oliver</button>
+          </div>
+          <div class="chips" id="hunterChips"></div>
+          <div class="hint">Tap × to remove someone. At least one hunter is needed to save.</div>
+        </div>
+
+        <div>
+          <label style="margin-bottom:8px">Ducks harvested — by species</label>
+          <div class="species-grid" id="speciesGrid"></div>
+        </div>
+
+        <div>
+          <div class="limit-row"><span id="limitText">0 birds • 0 hunters</span><span id="limitPct">Limit: 6 / hunter / day</span></div>
+          <div class="limit-bar" style="margin-top:8px"><div class="limit-fill" id="limitFill" style="width:0%"></div></div>
+          <div class="hint" id="limitHint">Add hunters to see the group limit.</div>
+        </div>
+
+        <div>
+          <label>Hunt photos (optional — up to 3)</label>
+          <div class="photo-pick">
+            <button type="button" class="btn btn-ghost" id="photoBtn">📸 Take a photo</button>
+            <button type="button" class="btn btn-ghost" id="photoFileBtn">🖼 Choose a file</button>
+            <span class="hint" id="photoName">No photos yet — JPG or PNG, up to 5 MB each.</span>
+          </div>
+          <input type="file" id="photoInput" accept="image/*" capture="environment">
+          <input type="file" id="photoFileInput" accept="image/*" multiple>
+          <div class="photo-thumbs" id="photoThumbs"></div>
+        </div>
+
+        <div><label for="notes">Notes (optional)</label><textarea id="notes" placeholder="Wind, decoys, dog work, banded bird, who shot what…"></textarea></div>
+
+        <div>
+          <label class="public-toggle"><input type="checkbox" id="publicCheck"> <span>Make this hunt public — show it on the public board</span></label>
+          <div class="hint">Private hunts only appear in your own history. Public hunts appear on the board for everyone to see.</div>
+        </div>
+
+        <p class="status" id="saveStatus"></p>
+        <button type="submit" class="btn btn-primary" id="saveBtn" style="width:100%;font-size:16px;padding:15px">Save Hunt to Log →</button>
+        <button type="button" class="btn btn-ghost" id="resetBtn" style="width:100%">Clear counts</button>
+      </form>
+    </section>
+  </div>
+  <div class="toast" id="toast">Hunt saved ✓</div>
+<script>
+// Log-a-hunt page: create-only. Editing lives on each hunt's own page
+// (hunt.html). The form code is the same shape as the main page's old
+// inline form, minus the edit branch.
+const SUPABASE_URL = "https://wmqvzljpaydydidnvvbe.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndtcXZ6bGpwYXlkeWRpZG52dmJlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3Mzc5OTksImV4cCI6MjExMTMxMzk5OX0.B8KptWycqMl8wIMJlLtStDoM1FRfketxkmm6mKzmcmU";
+const PHOTO_BUCKET = "hunt-photos";
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+const MAX_PHOTOS = 3;
+
+const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+const SPECIES = [
+  {id:'mallard', name:'Mallard', code:'MALL', color:''},
+  {id:'wood', name:'Wood Duck', code:'WOOD', color:'alt'},
+  {id:'bwteal', name:'Blue-winged Teal', code:'BW Teal', color:'teal'},
+  {id:'gwteal', name:'Green-winged Teal', code:'GW Teal', color:'teal'},
+  {id:'gadwall', name:'Gadwall', code:'GAD', color:''},
+  {id:'wigeon', name:'American Wigeon', code:'WIG', color:''},
+  {id:'pintail', name:'Northern Pintail', code:'PIN', color:'alt'},
+  {id:'shoveler', name:'Northern Shoveler', code:'Spoonbill', color:'alt'},
+  {id:'mottled', name:'Mottled Duck', code:'MOTT', color:''},
+  {id:'scaup', name:'Scaup', code:'SCAUP', color:'teal'},
+  {id:'ringneck', name:'Ring-necked Duck', code:'RING', color:''},
+  {id:'other', name:'Other Duck', code:'OTHER', color:''},
+];
+
+let hunters = [];
+let counts = {}; SPECIES.forEach(s=>counts[s.id]=0);
+let saving = false;
+let currentUser = null;
+let currentDisplayName = null;
+let photoItems = [];        // {kind:'url',url} or {kind:'file',file,preview}
+
+function escapeHTML(str){
+  return String(str ?? '').replace(/[&<>'"]/g, tag => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[tag] || tag));
+}
+function totalOf(c){ return Object.values(c).reduce((a,b)=>a+(b||0),0) }
+function fmtDate(iso){ try{ const d=new Date(iso+'T12:00:00'); return d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'}) }catch(e){ return iso } }
+function setStatus(msg, isError){
+  const el = document.getElementById('saveStatus');
+  el.textContent = msg || '';
+  el.classList.toggle('error', !!isError);
+}
+function showToast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2600); }
+function uuid(){
+  if (crypto && crypto.randomUUID) return crypto.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+    const r = Math.random()*16|0, v = c==='x' ? r : (r&0x3|0x8);
+    return v.toString(16);
+  });
+}
+function setToday(){
+  const t = new Date();
+  const iso = t.getFullYear() + '-' + String(t.getMonth()+1).padStart(2,'0') + '-' + String(t.getDate()).padStart(2,'0');
+  document.getElementById('date').value = iso;
+}
+
+function renderSpeciesGrid(){
+  const grid=document.getElementById('speciesGrid');
+  grid.innerHTML=SPECIES.map(s=>`
+    <div class="sp">
+      <div class="sp-top"><div><div class="sp-name">${s.name}</div><div class="sp-code">${s.code}</div></div></div>
+      <div class="stepper">
+        <button type="button" aria-label="Decrease ${s.name}" onclick="changeCount('${s.id}',-1)">−</button>
+        <div class="count ${counts[s.id]===0?'zero':''}" id="count-${s.id}">${counts[s.id]}</div>
+        <button type="button" aria-label="Increase ${s.name}" onclick="changeCount('${s.id}',1)">+</button>
+      </div>
+    </div>`).join('');
+  updateLimit();
+}
+function changeCount(id,delta){ counts[id]=Math.max(0,(counts[id]||0)+delta); const el=document.getElementById('count-'+id); if(el){ el.textContent=counts[id]; el.classList.toggle('zero',counts[id]===0);} updateLimit(); }
+function updateLimit(){
+  const total=totalOf(counts); const limit=hunters.length*6;
+  document.getElementById('limitText').textContent = `${total} bird${total===1?'':'s'} • ${hunters.length} hunter${hunters.length===1?'':'s'}`;
+  document.getElementById('limitPct').textContent = limit? `${total} / ${limit} group limit` : 'Limit: 6 / hunter / day';
+  const pct= limit? Math.min(100, Math.round(total/limit*100)) : 0;
+  document.getElementById('limitFill').style.width=pct+'%';
+  document.getElementById('limitHint').textContent = !hunters.length ? 'Add hunters to see the group limit.' : total>limit ? '⚠️ Over the group daily limit — double-check counts by hunter.' : total===limit && limit>0 ? 'Right at the group limit — nice shooting.' : `${limit-total} birds under the group limit. Per-hunter species limits still apply.`;
+}
+function renderHunters(){
+  const box=document.getElementById('hunterChips');
+  box.innerHTML= hunters.length? hunters.map((h,i)=>`<span class="chip">${escapeHTML(h)}<button type="button" aria-label="Remove ${escapeHTML(h)}" onclick="removeHunter(${i})">×</button></span>`).join('') : '<span style="color:var(--muted);font-size:13px">No hunters added yet</span>';
+  updateLimit();
+}
+function removeHunter(i){ hunters.splice(i,1); renderHunters(); }
+function addHunter(name){ const n=(name||'').trim(); if(!n) return; if(hunters.some(h=>h.toLowerCase()===n.toLowerCase())){ showToast('Already added: '+n); return; } hunters.push(n); renderHunters(); document.getElementById('hunterInput').value=''; }
+
+document.getElementById('addHunterBtn').addEventListener('click',()=>addHunter(document.getElementById('hunterInput').value));
+document.getElementById('hunterInput').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); addHunter(e.target.value);} });
+document.querySelectorAll('[data-quick]').forEach(b=>b.addEventListener('click',()=>addHunter(b.dataset.quick)));
+document.getElementById('resetBtn').addEventListener('click',()=>{
+  SPECIES.forEach(s=>counts[s.id]=0); renderSpeciesGrid();
+});
+
+// ---- Photo picker: up to 3 photos per hunt ----
+const photoInput = document.getElementById('photoInput');
+const photoFileInput = document.getElementById('photoFileInput');
+document.getElementById('photoBtn').addEventListener('click',()=>photoInput.click());
+document.getElementById('photoFileBtn').addEventListener('click',()=>photoFileInput.click());
+function clearPhotoInputs(){ photoInput.value=''; photoFileInput.value=''; }
+function resetPhotoPicker(){ photoItems = []; clearPhotoInputs(); renderPhotoThumbs(); }
+function renderPhotoThumbs(){
+  const box = document.getElementById('photoThumbs');
+  box.innerHTML = photoItems.map((it,i)=>{
+    const src = it.kind === 'url' ? it.url : it.preview;
+    return `<span class="photo-thumb"><img src="${escapeHTML(src)}" alt="Hunt photo ${i+1}"><button type="button" aria-label="Remove photo ${i+1}" onclick="removePhotoItem(${i})">×</button></span>`;
+  }).join('');
+  document.getElementById('photoName').textContent = photoItems.length
+    ? `${photoItems.length} of ${MAX_PHOTOS} photos` + (photoItems.length >= MAX_PHOTOS ? ' — remove one to add another.' : ' — JPG or PNG, up to 5 MB each.')
+    : 'No photos yet — JPG or PNG, up to 5 MB each.';
+  const full = photoItems.length >= MAX_PHOTOS;
+  document.getElementById('photoBtn').disabled = full || !currentUser;
+  document.getElementById('photoFileBtn').disabled = full || !currentUser;
+}
+function removePhotoItem(i){ photoItems.splice(i,1); renderPhotoThumbs(); }
+function readAsDataURL(file){
+  return new Promise((resolve, reject)=>{
+    const reader = new FileReader();
+    reader.onload = e => resolve(e.target.result);
+    reader.onerror = () => reject(new Error('Could not read file'));
+    reader.readAsDataURL(file);
+  });
+}
+async function addPhotoFiles(files){
+  const picked = [...(files||[])];
+  if (!picked.length) return;
+  if (photoItems.length >= MAX_PHOTOS){ setStatus('Already have 3 photos — remove one to add another.', true); return; }
+  let skipped = 0, added = 0, firstSkip = null;
+  for (const file of picked){
+    if (photoItems.length >= MAX_PHOTOS){ skipped++; continue; }
+    if (!file.type.startsWith('image/')){ skipped++; firstSkip = firstSkip || 'type'; continue; }
+    if (file.size > MAX_PHOTO_BYTES){ skipped++; firstSkip = firstSkip || 'size'; continue; }
+    try{
+      const preview = await readAsDataURL(file);
+      photoItems.push({kind:'file', file, preview});
+      added++;
+    }catch(e){ skipped++; firstSkip = firstSkip || 'read'; }
+  }
+  renderPhotoThumbs();
+  if (skipped && !added){
+    setStatus(firstSkip === 'size' ? 'Photo must be under 5 MB.' : 'That file is not an image — pick a JPG or PNG.', true);
+  } else if (skipped){
+    setStatus(`${added} photo${added===1?'':'s'} added — ${skipped} skipped (JPG or PNG, under 5 MB each, up to 3 total).`, true);
+  } else {
+    setStatus('');
+  }
+}
+photoInput.addEventListener('change',()=>{ addPhotoFiles(photoInput.files); photoInput.value=''; });
+photoFileInput.addEventListener('change',()=>{ addPhotoFiles(photoFileInput.files); photoFileInput.value=''; });
+async function uploadPhotoFiles(files, ownerId){
+  const urls = [];
+  for (const file of files){
+    if (!file.type.startsWith('image/')){ setStatus('That file is not an image — pick a JPG or PNG.', true); return null; }
+    if (file.size > MAX_PHOTO_BYTES){ setStatus('Photo must be under 5 MB.', true); return null; }
+    const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-60) || 'photo.jpg';
+    const path = `hunts/${ownerId}/${uuid()}/${Date.now()}-${cleanName}`;
+    const { error: upErr } = await supabaseClient.storage.from(PHOTO_BUCKET).upload(path, file, { contentType: file.type, upsert: false });
+    if (upErr){ setStatus('Photo upload failed: ' + upErr.message, true); return null; }
+    urls.push(supabaseClient.storage.from(PHOTO_BUCKET).getPublicUrl(path).data.publicUrl);
+  }
+  return urls;
+}
+
+// ---- Save a hunt: photo first, then hunt + participants + species ----
+document.getElementById('huntForm').addEventListener('submit', async e=>{
+  e.preventDefault();
+  if (saving) return;
+  if(!currentUser){ showToast('Sign in to log a hunt first'); return; }
+  if(!hunters.length){ showToast('Add at least one hunter first'); return; }
+  const total=totalOf(counts);
+  if(total===0){ showToast('Add at least one duck count'); return; }
+  const dateVal = document.getElementById('date').value;
+  if(!dateVal){ showToast('Pick a date first'); return; }
+
+  saving = true;
+  document.getElementById('saveBtn').disabled = true;
+  try{
+    const newFiles = photoItems.filter(it=>it.kind==='file').map(it=>it.file);
+    let photoUrls = [];
+    if (newFiles.length){
+      setStatus(`Uploading ${newFiles.length} photo${newFiles.length===1?'':'s'}…`);
+      const uploaded = await uploadPhotoFiles(newFiles, currentUser.id);
+      if (!uploaded) return;
+      photoUrls = uploaded;
+    }
+
+    setStatus('Saving hunt…');
+    const { data: huntRow, error: hErr } = await supabaseClient
+      .from('hunts')
+      .insert([{
+        hunt_date: dateVal,
+        owner_id: currentUser.id,
+        location: document.getElementById('location').value.trim() || null,
+        time_of_day: document.getElementById('timeOfDay').value,
+        zone: document.getElementById('zone').value,
+        notes: document.getElementById('notes').value.trim() || null,
+        photo_urls: photoUrls,
+        is_public: document.getElementById('publicCheck').checked
+      }])
+      .select('id')
+      .single();
+    if (hErr){ setStatus('Could not save hunt: ' + hErr.message, true); return; }
+    const huntId = huntRow.id;
+
+    const { error: pErr } = await supabaseClient
+      .from('hunt_participants')
+      .insert(hunters.map(name => ({
+        hunt_id: huntId,
+        hunter_name: name,
+        user_id: (currentDisplayName && name.toLowerCase() === currentDisplayName.toLowerCase()) ? currentUser.id : null
+      })));
+    if (pErr){ setStatus('Hunt saved, but hunters did not save: ' + pErr.message, true); }
+
+    const speciesRows = SPECIES.filter(s => counts[s.id] > 0)
+      .map(s => ({ hunt_id: huntId, species: s.id, count: counts[s.id] }));
+    if (speciesRows.length){
+      const { error: sErr } = await supabaseClient.from('hunt_species').insert(speciesRows);
+      if (sErr){ setStatus('Hunt saved, but species counts did not save: ' + sErr.message, true); }
+    }
+
+    setStatus(`Saved — ${total} birds on ${fmtDate(dateVal)} ✓ Taking you back to the board…`);
+    showToast(`Saved — ${total} birds on ${fmtDate(dateVal)} ✓`);
+    setTimeout(()=>location.replace('./'), 900);
+  }catch(err){
+    console.error('Save error:', err);
+    setStatus('Something went wrong saving: ' + (err.message || err), true);
+  }finally{
+    saving = false;
+    document.getElementById('saveBtn').disabled = !currentUser;
+  }
+});
+
+// ---- Session: form only shows when signed in ----
+async function handleSession(session){
+  currentUser = session?.user || null;
+  currentDisplayName = null;
+  document.getElementById('huntForm').style.display = currentUser ? '' : 'none';
+  document.getElementById('signedOutMsg').style.display = currentUser ? 'none' : 'block';
+  document.getElementById('signedInLine').style.display = currentUser ? 'block' : 'none';
+  if (currentUser){
+    document.getElementById('signedInName').textContent = currentUser.email;
+    const { data } = await supabaseClient.from('profiles')
+      .select('display_name').eq('id', currentUser.id).maybeSingle();
+    if (data && data.display_name){
+      currentDisplayName = data.display_name;
+      document.getElementById('signedInName').textContent = currentDisplayName;
+      // Pre-add the signed-in user's name as a hunter chip (removable)
+      if (!hunters.length){ hunters = [currentDisplayName]; renderHunters(); }
+    }
+  }
+  renderPhotoThumbs();
+}
+
+document.getElementById('signOutBtn').addEventListener('click', async ()=>{
+  await supabaseClient.auth.signOut();
+});
+
+setToday();
+renderSpeciesGrid(); renderHunters(); renderPhotoThumbs();
+supabaseClient.auth.getSession().then(({ data }) => handleSession(data.session));
+supabaseClient.auth.onAuthStateChange((_event, session) => handleSession(session));
+</script>
+</body>
+</html>

@@ -300,82 +300,13 @@
   </div>
 
   <div class="toolbar" role="tablist" aria-label="Views">
-    <button class="tab active" id="logTab" onclick="scrollToId('log')">+ Log a Hunt</button>
-    <button class="tab" onclick="scrollToId('history')">Hunt History</button>
+    <button class="tab" id="logTab" onclick="location.href='log.html'">+ Log a Hunt</button>
+    <button class="tab active" onclick="scrollToId('history')">Hunt History</button>
     <button class="tab" onclick="scrollToId('species')">Season by Species</button>
   </div>
 
   <div class="grid">
     <div class="col" id="colMain">
-      <!-- FORM -->
-      <section class="card" id="log">
-        <div class="card-head">
-          <div><h2>Log a hunt</h2><p>Tap + / − for each species. Totals and limits update live.</p></div>
-          <span class="badge">New Entry</span>
-        </div>
-        <form class="form" id="huntForm">
-          <div class="row2">
-            <div><label for="date">Date of hunt *</label><input type="date" id="date" required></div>
-            <div><label for="timeOfDay">Shoot time</label><select id="timeOfDay"><option>Morning — sunrise</option><option>Afternoon</option><option>All day</option></select></div>
-          </div>
-
-          <div class="row2">
-            <div><label for="location">Location / Blind</label><input type="text" id="location" placeholder="e.g. Eunice — Rice Field, Blind 2"></div>
-            <div><label for="zone">Zone</label><select id="zone"><option>West Zone</option><option>East Zone</option><option>Coastal Zone</option></select></div>
-          </div>
-
-          <div>
-            <label>Who hunted? *</label>
-            <div class="hunter-add">
-              <input type="text" id="hunterInput" placeholder="Add a name — e.g. Doug Summerlin">
-              <button type="button" class="btn btn-green" id="addHunterBtn">Add</button>
-            </div>
-            <div class="quick"><span style="font-size:12px;font-weight:800;align-self:center">QUICK ADD:</span>
-              <button type="button" data-quick="Ian Oliver">Ian Oliver</button>
-              <button type="button" data-quick="Doug Summerlin">Doug Summerlin</button>
-              <button type="button" data-quick="Joseph Oliver">Joseph Oliver</button>
-            </div>
-            <div class="chips" id="hunterChips"></div>
-            <div class="hint">Tap × to remove someone. At least one hunter is needed to save.</div>
-          </div>
-
-          <div>
-            <label style="margin-bottom:8px">Ducks harvested — by species</label>
-            <div class="species-grid" id="speciesGrid"></div>
-          </div>
-
-          <div>
-            <div class="limit-row"><span id="limitText">0 birds • 0 hunters</span><span id="limitPct">Limit: 6 / hunter / day</span></div>
-            <div class="limit-bar" style="margin-top:8px"><div class="limit-fill" id="limitFill" style="width:0%"></div></div>
-            <div class="hint" id="limitHint">Add hunters to see the group limit.</div>
-          </div>
-
-          <div>
-            <label>Hunt photos (optional — up to 3)</label>
-            <div class="photo-pick">
-              <button type="button" class="btn btn-ghost" id="photoBtn">📸 Take a photo</button>
-              <button type="button" class="btn btn-ghost" id="photoFileBtn">🖼 Choose a file</button>
-              <span class="hint" id="photoName">No photos yet — JPG or PNG, up to 5 MB each.</span>
-            </div>
-            <input type="file" id="photoInput" accept="image/*" capture="environment">
-            <input type="file" id="photoFileInput" accept="image/*" multiple>
-            <div class="photo-thumbs" id="photoThumbs"></div>
-          </div>
-
-          <div><label for="notes">Notes (optional)</label><textarea id="notes" placeholder="Wind, decoys, dog work, banded bird, who shot what…"></textarea></div>
-
-          <div>
-            <label class="public-toggle"><input type="checkbox" id="publicCheck"> <span>Make this hunt public — show it on the public board</span></label>
-            <div class="hint">Private hunts only appear in your own history. Public hunts appear on the board for everyone to see.</div>
-          </div>
-
-          <p class="status" id="saveStatus"></p>
-          <button type="submit" class="btn btn-primary" id="saveBtn" style="width:100%;font-size:16px;padding:15px">Save Hunt to Log →</button>
-          <button type="button" class="btn btn-ghost" id="resetBtn" style="width:100%">Clear counts</button>
-        </form>
-      </section>
-
-
       <section class="card" id="history">
         <div class="card-head"><div><h2>Hunt history</h2><p id="historySub">Most recent first</p></div><span class="badge" id="historyBadge">0 hunts</span></div>
         <div class="export-bar" id="exportBar">
@@ -471,15 +402,10 @@ const SEASONS = {
   'teal-2026': {label:'Teal Season 2026', start:'2026-09-01', end:'2026-09-30'},
 };
 
-let hunters = [];
-let counts = {}; SPECIES.forEach(s=>counts[s.id]=0);
 let allHunts = [];   // every hunt from the database, newest first
-let saving = false;
 let currentUser = null;      // Supabase Auth user, or null when signed out
 let currentDisplayName = null;
 let profilesById = {};       // user id -> display name
-let editingHuntId = null;    // hunt id being edited, or null for a new hunt
-let photoItems = [];        // working photo set for the log form: {kind:'url',url} or {kind:'file',file,preview}
 
 function escapeHTML(str){
   return String(str ?? '').replace(/[&<>'"]/g, tag => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[tag] || tag));
@@ -488,19 +414,7 @@ function totalOf(c){ return Object.values(c).reduce((a,b)=>a+(b||0),0) }
 function fmtDate(iso){ try{ const d=new Date(iso+'T12:00:00'); return d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'}) }catch(e){ return iso } }
 function initials(n){ return n.split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase() }
 function scrollToId(id){ document.getElementById(id).scrollIntoView({behavior:'smooth',block:'start'}) }
-function setStatus(msg, isError){
-  const el = document.getElementById('saveStatus');
-  el.textContent = msg || '';
-  el.classList.toggle('error', !!isError);
-}
 function showToast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2600); }
-function uuid(){
-  if (crypto && crypto.randomUUID) return crypto.randomUUID();
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
-    const r = Math.random()*16|0, v = c==='x' ? r : (r&0x3|0x8);
-    return v.toString(16);
-  });
-}
 function currentSeasonKey(){ return document.getElementById('seasonSelect').value; }
 function huntsInSeason(){
   const s = SEASONS[currentSeasonKey()];
@@ -508,122 +422,12 @@ function huntsInSeason(){
   return allHunts.filter(h => h.date >= s.start && h.date <= s.end);
 }
 
-function renderSpeciesGrid(){
-  const grid=document.getElementById('speciesGrid');
-  grid.innerHTML=SPECIES.map(s=>`
-    <div class="sp">
-      <div class="sp-top"><div><div class="sp-name">${s.name}</div><div class="sp-code">${s.code}</div></div></div>
-      <div class="stepper">
-        <button type="button" aria-label="Decrease ${s.name}" onclick="changeCount('${s.id}',-1)">−</button>
-        <div class="count ${counts[s.id]===0?'zero':''}" id="count-${s.id}">${counts[s.id]}</div>
-        <button type="button" aria-label="Increase ${s.name}" onclick="changeCount('${s.id}',1)">+</button>
-      </div>
-    </div>`).join('');
-  updateLimit();
-}
-function changeCount(id,delta){ counts[id]=Math.max(0,(counts[id]||0)+delta); const el=document.getElementById('count-'+id); if(el){ el.textContent=counts[id]; el.classList.toggle('zero',counts[id]===0);} updateLimit(); }
-function updateLimit(){
-  const total=totalOf(counts); const limit=hunters.length*6;
-  document.getElementById('limitText').textContent = `${total} bird${total===1?'':'s'} • ${hunters.length} hunter${hunters.length===1?'':'s'}`;
-  document.getElementById('limitPct').textContent = limit? `${total} / ${limit} group limit` : 'Limit: 6 / hunter / day';
-  const pct= limit? Math.min(100, Math.round(total/limit*100)) : 0;
-  document.getElementById('limitFill').style.width=pct+'%';
-  document.getElementById('limitHint').textContent = !hunters.length ? 'Add hunters to see the group limit.' : total>limit ? '⚠️ Over the group daily limit — double-check counts by hunter.' : total===limit && limit>0 ? 'Right at the group limit — nice shooting.' : `${limit-total} birds under the group limit. Per-hunter species limits still apply.`;
-}
-function renderHunters(){
-  const box=document.getElementById('hunterChips');
-  box.innerHTML= hunters.length? hunters.map((h,i)=>`<span class="chip">${escapeHTML(h)}<button type="button" aria-label="Remove ${escapeHTML(h)}" onclick="removeHunter(${i})">×</button></span>`).join('') : '<span style="color:var(--muted);font-size:13px">No hunters added yet</span>';
-  updateLimit();
-}
-function removeHunter(i){ hunters.splice(i,1); renderHunters(); }
-function addHunter(name){ const n=(name||'').trim(); if(!n) return; if(hunters.some(h=>h.toLowerCase()===n.toLowerCase())){ showToast('Already added: '+n); return; } hunters.push(n); renderHunters(); document.getElementById('hunterInput').value=''; }
-
-document.getElementById('addHunterBtn').addEventListener('click',()=>addHunter(document.getElementById('hunterInput').value));
-document.getElementById('hunterInput').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); addHunter(e.target.value);} });
-document.querySelectorAll('[data-quick]').forEach(b=>b.addEventListener('click',()=>addHunter(b.dataset.quick)));
-document.getElementById('resetBtn').addEventListener('click',()=>{
-  if(editingHuntId){ cancelEdit(); return; }
-  SPECIES.forEach(s=>counts[s.id]=0); renderSpeciesGrid();
-});
 document.getElementById('seasonSelect').addEventListener('change',()=>{
   document.getElementById('seasonBadge').textContent = SEASONS[currentSeasonKey()].label;
   renderAll();
   if(document.body.classList.contains('view-book')) renderBook();
   if(document.body.classList.contains('view-cover')) renderCover();
 });
-
-// ---- Photo picker: up to 3 photos per hunt ----
-// Camera button opens the camera (one shot), file button opens the
-// library/files chooser (can pick several at once). Picked photos append
-// to photoItems; existing photos (edit mode) are {kind:'url'} items and
-// new picks are {kind:'file'} items with a data-URL thumbnail preview.
-const photoInput = document.getElementById('photoInput');
-const photoFileInput = document.getElementById('photoFileInput');
-document.getElementById('photoBtn').addEventListener('click',()=>photoInput.click());
-document.getElementById('photoFileBtn').addEventListener('click',()=>photoFileInput.click());
-function clearPhotoInputs(){ photoInput.value=''; photoFileInput.value=''; }
-function resetPhotoPicker(){ photoItems = []; clearPhotoInputs(); renderPhotoThumbs(); }
-function renderPhotoThumbs(){
-  const box = document.getElementById('photoThumbs');
-  box.innerHTML = photoItems.map((it,i)=>{
-    const src = it.kind === 'url' ? it.url : it.preview;
-    return `<span class="photo-thumb"><img src="${escapeHTML(src)}" alt="Hunt photo ${i+1}"><button type="button" aria-label="Remove photo ${i+1}" onclick="removePhotoItem(${i})">×</button></span>`;
-  }).join('');
-  document.getElementById('photoName').textContent = photoItems.length
-    ? `${photoItems.length} of ${MAX_PHOTOS} photos` + (photoItems.length >= MAX_PHOTOS ? ' — remove one to add another.' : ' — JPG or PNG, up to 5 MB each.')
-    : 'No photos yet — JPG or PNG, up to 5 MB each.';
-  const full = photoItems.length >= MAX_PHOTOS;
-  document.getElementById('photoBtn').disabled = full || !currentUser;
-  document.getElementById('photoFileBtn').disabled = full || !currentUser;
-}
-function removePhotoItem(i){ photoItems.splice(i,1); renderPhotoThumbs(); }
-function readAsDataURL(file){
-  return new Promise((resolve, reject)=>{
-    const reader = new FileReader();
-    reader.onload = e => resolve(e.target.result);
-    reader.onerror = () => reject(new Error('Could not read file'));
-    reader.readAsDataURL(file);
-  });
-}
-async function addPhotoFiles(files){
-  const picked = [...(files||[])];
-  if (!picked.length) return;
-  if (photoItems.length >= MAX_PHOTOS){ setStatus('Already have 3 photos — remove one to add another.', true); return; }
-  let skipped = 0, added = 0, firstSkip = null;
-  for (const file of picked){
-    if (photoItems.length >= MAX_PHOTOS){ skipped++; continue; }
-    if (!file.type.startsWith('image/')){ skipped++; firstSkip = firstSkip || 'type'; continue; }
-    if (file.size > MAX_PHOTO_BYTES){ skipped++; firstSkip = firstSkip || 'size'; continue; }
-    try{
-      const preview = await readAsDataURL(file);
-      photoItems.push({kind:'file', file, preview});
-      added++;
-    }catch(e){ skipped++; firstSkip = firstSkip || 'read'; }
-  }
-  renderPhotoThumbs();
-  if (skipped && !added){
-    setStatus(firstSkip === 'size' ? 'Photo must be under 5 MB.' : 'That file is not an image — pick a JPG or PNG.', true);
-  } else if (skipped){
-    setStatus(`${added} photo${added===1?'':'s'} added — ${skipped} skipped (JPG or PNG, under 5 MB each, up to 3 total).`, true);
-  } else {
-    setStatus('');
-  }
-}
-photoInput.addEventListener('change',()=>{ addPhotoFiles(photoInput.files); photoInput.value=''; });
-photoFileInput.addEventListener('change',()=>{ addPhotoFiles(photoFileInput.files); photoFileInput.value=''; });
-async function uploadPhotoFiles(files, ownerId){
-  const urls = [];
-  for (const file of files){
-    if (!file.type.startsWith('image/')){ setStatus('That file is not an image — pick a JPG or PNG.', true); return null; }
-    if (file.size > MAX_PHOTO_BYTES){ setStatus('Photo must be under 5 MB.', true); return null; }
-    const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-60) || 'photo.jpg';
-    const path = `hunts/${ownerId}/${uuid()}/${Date.now()}-${cleanName}`;
-    const { error: upErr } = await supabaseClient.storage.from(PHOTO_BUCKET).upload(path, file, { contentType: file.type, upsert: false });
-    if (upErr){ setStatus('Photo upload failed: ' + upErr.message, true); return null; }
-    urls.push(supabaseClient.storage.from(PHOTO_BUCKET).getPublicUrl(path).data.publicUrl);
-  }
-  return urls;
-}
 
 // ---- Load from Supabase ----
 async function loadHunts(){
@@ -719,118 +523,6 @@ function renderAll(){
   document.getElementById('leaderboard').innerHTML= leaders.length? leaders.map(([n,v])=>`<div class="bar-row"><span style="font-weight:700">${escapeHTML(n)}</span><div class="bar-track"><div class="bar-fill alt" style="width:${Math.round(v/lmax*100)}%"></div></div><b>${v}d</b></div>`).join('') : '<p style="color:var(--muted)">No hunters yet.</p>';
 }
 
-// ---- Save a hunt: photo first, then hunt + participants + species ----
-document.getElementById('huntForm').addEventListener('submit', async e=>{
-  e.preventDefault();
-  if (saving) return;
-  if(!currentUser){ showToast('Sign in to log a hunt first'); return; }
-  if(!hunters.length){ showToast('Add at least one hunter first'); return; }
-  const total=totalOf(counts);
-  if(total===0){ showToast('Add at least one duck count'); return; }
-  const dateVal = document.getElementById('date').value;
-  if(!dateVal){ showToast('Pick a date first'); return; }
-
-  saving = true;
-  document.getElementById('saveBtn').disabled = true;
-  try{
-    // Upload any newly picked photos; kept photos stay as their URLs.
-    const newFiles = photoItems.filter(it=>it.kind==='file').map(it=>it.file);
-    let photoUrls = photoItems.filter(it=>it.kind==='url').map(it=>it.url);
-    if (newFiles.length){
-      setStatus(`Uploading ${newFiles.length} photo${newFiles.length===1?'':'s'}…`);
-      const uploaded = await uploadPhotoFiles(newFiles, currentUser.id);
-      if (!uploaded) return;
-      photoUrls = photoUrls.concat(uploaded);
-    }
-
-    // Edit mode: update the hunt and replace its child rows
-    if (editingHuntId){
-      const { error: uErr } = await supabaseClient.from('hunts').update({
-        hunt_date: dateVal,
-        location: document.getElementById('location').value.trim() || null,
-        time_of_day: document.getElementById('timeOfDay').value,
-        zone: document.getElementById('zone').value,
-        notes: document.getElementById('notes').value.trim() || null,
-        photo_urls: photoUrls,
-        is_public: document.getElementById('publicCheck').checked
-      }).eq('id', editingHuntId);
-      if (uErr){ setStatus('Could not save changes: ' + uErr.message, true); return; }
-      await supabaseClient.from('hunt_participants').delete().eq('hunt_id', editingHuntId);
-      await supabaseClient.from('hunt_species').delete().eq('hunt_id', editingHuntId);
-      const { error: pErr } = await supabaseClient.from('hunt_participants').insert(
-        hunters.map(name => ({
-          hunt_id: editingHuntId,
-          hunter_name: name,
-          user_id: (currentDisplayName && name.toLowerCase() === currentDisplayName.toLowerCase()) ? currentUser.id : null
-        })));
-      if (pErr){ setStatus('Changes saved, but hunters did not save: ' + pErr.message, true); }
-      const speciesRows = SPECIES.filter(s => counts[s.id] > 0)
-        .map(s => ({ hunt_id: editingHuntId, species: s.id, count: counts[s.id] }));
-      if (speciesRows.length){
-        const { error: sErr } = await supabaseClient.from('hunt_species').insert(speciesRows);
-        if (sErr){ setStatus('Changes saved, but species counts did not save: ' + sErr.message, true); }
-      }
-      await loadHunts();
-      setStatus('');
-      showToast(`Updated — ${total} birds on ${fmtDate(dateVal)} ✓`);
-      cancelEdit();
-      scrollToId('history');
-      return;
-    }
-
-    setStatus('Saving hunt…');
-    const { data: huntRow, error: hErr } = await supabaseClient
-      .from('hunts')
-      .insert([{
-        hunt_date: dateVal,
-        owner_id: currentUser.id,
-        location: document.getElementById('location').value.trim() || null,
-        time_of_day: document.getElementById('timeOfDay').value,
-        zone: document.getElementById('zone').value,
-        notes: document.getElementById('notes').value.trim() || null,
-        photo_urls: photoUrls,
-        is_public: document.getElementById('publicCheck').checked
-      }])
-      .select('id')
-      .single();
-    if (hErr){ setStatus('Could not save hunt: ' + hErr.message, true); return; }
-    const huntId = huntRow.id;
-
-    const { error: pErr } = await supabaseClient
-      .from('hunt_participants')
-      .insert(hunters.map(name => ({
-        hunt_id: huntId,
-        hunter_name: name,
-        user_id: (currentDisplayName && name.toLowerCase() === currentDisplayName.toLowerCase()) ? currentUser.id : null
-      })));
-    if (pErr){ setStatus('Hunt saved, but hunters did not save: ' + pErr.message, true); }
-
-    const speciesRows = SPECIES.filter(s => counts[s.id] > 0)
-      .map(s => ({ hunt_id: huntId, species: s.id, count: counts[s.id] }));
-    if (speciesRows.length){
-      const { error: sErr } = await supabaseClient.from('hunt_species').insert(speciesRows);
-      if (sErr){ setStatus('Hunt saved, but species counts did not save: ' + sErr.message, true); }
-    }
-
-    // Success — reload from the database and reset the form
-    await loadHunts();
-    setStatus('');
-    showToast(`Saved — ${total} birds on ${fmtDate(dateVal)} ✓`);
-    hunters = []; SPECIES.forEach(s=>counts[s.id]=0);
-    document.getElementById('huntForm').reset();
-    setToday();
-    resetPhotoPicker();
-    renderSpeciesGrid(); renderHunters();
-    scrollToId('history');
-  }catch(err){
-    console.error('Save error:', err);
-    setStatus('Something went wrong saving: ' + (err.message || err), true);
-  }finally{
-    saving = false;
-    document.getElementById('saveBtn').disabled = !currentUser;
-  }
-});
-
 // ---- Accounts: email/password via Supabase Auth ----
 // Account creation lives on signup.html — this page only signs in.
 // Email confirmation is ON (Resend SMTP live since Dec 1, 2026), so a
@@ -846,17 +538,9 @@ async function handleSession(session){
   currentDisplayName = null;
   if (currentUser){
     await ensureProfile();
-  } else {
-    if (editingHuntId) cancelEdit();
-    hunters = []; renderHunters();
   }
   updateAuthUI();
   renderAll();
-  // Pre-add the signed-in user's name as a hunter chip (removable)
-  if (currentUser && currentDisplayName && !hunters.length){
-    hunters = [currentDisplayName];
-    renderHunters();
-  }
 }
 
 async function ensureProfile(){
@@ -908,15 +592,13 @@ function updateAuthUI(){
   if (!signedIn && document.getElementById('exportScope').value === 'mine')
     document.getElementById('exportScope').value = 'group';
   document.getElementById('bookFilterWrap').style.display = signedIn ? 'inline-flex' : 'none';
-  // Signed out visitors see only the public board: the log form and its
-  // tab are hidden entirely (not just greyed out). The auth bar stays
-  // visible so visitors can sign in.
-  document.getElementById('log').style.display = signedIn ? '' : 'none';
+  // Signed out visitors see only the public board: the "+ Log a Hunt" tab
+  // is hidden entirely (not just greyed out) — logging lives on log.html
+  // and needs a sign-in. The auth bar stays visible so visitors can sign in.
   document.getElementById('logTab').style.display = signedIn ? '' : 'none';
   // Signed out visitors get no export or season-book options — hunt
   // history is a read-only list of public hunts for them.
   document.getElementById('exportBar').style.display = signedIn ? '' : 'none';
-  renderPhotoThumbs();
 }
 
 document.getElementById('signInBtn').addEventListener('click', async ()=>{
@@ -945,52 +627,7 @@ document.getElementById('forgotBtn').addEventListener('click', async ()=>{
 
 document.getElementById('saveNameBtn').addEventListener('click', async ()=>{
   await saveProfile(document.getElementById('displayNameInput').value);
-  if(currentDisplayName && !hunters.length){ hunters = [currentDisplayName]; renderHunters(); }
 });
-
-// ---- Edit / delete your own hunts (owner-only; legacy hunts have no owner) ----
-function startEdit(huntId){
-  const h = allHunts.find(x=>x.id===huntId);
-  if(!h || !currentUser || h.owner_id !== currentUser.id) return;
-  editingHuntId = huntId;
-  document.getElementById('date').value = h.date;
-  document.getElementById('timeOfDay').value = h.time || 'Morning — sunrise';
-  document.getElementById('location').value = h.location || '';
-  document.getElementById('zone').value = h.zone || 'West Zone';
-  document.getElementById('notes').value = h.notes || '';
-  hunters = [...h.hunters]; renderHunters();
-  SPECIES.forEach(s=>counts[s.id]=h.counts[s.id]||0); renderSpeciesGrid();
-  document.getElementById('publicCheck').checked = !!h.is_public;
-  photoItems = (h.photos||[]).map(url=>({kind:'url', url}));
-  clearPhotoInputs();
-  renderPhotoThumbs();
-  document.getElementById('saveBtn').textContent = 'Save changes';
-  document.getElementById('resetBtn').textContent = 'Cancel edit';
-  setStatus('Editing this hunt — save to update it.');
-  scrollToId('log');
-}
-
-function cancelEdit(){
-  editingHuntId = null;
-  document.getElementById('saveBtn').textContent = 'Save Hunt to Log →';
-  document.getElementById('resetBtn').textContent = 'Clear counts';
-  hunters = []; SPECIES.forEach(s=>counts[s.id]=0);
-  document.getElementById('huntForm').reset();
-  setToday();
-  resetPhotoPicker();
-  setStatus('');
-  renderSpeciesGrid(); renderHunters();
-}
-
-async function deleteHunt(huntId){
-  const h = allHunts.find(x=>x.id===huntId);
-  if(!h || !currentUser || h.owner_id !== currentUser.id) return;
-  if(!confirm('Delete this hunt? This cannot be undone.')) return;
-  const { error } = await supabaseClient.from('hunts').delete().eq('id', huntId);
-  if(error){ showToast('Could not delete: ' + error.message); return; }
-  await loadHunts();
-  showToast('Hunt deleted');
-}
 
 // ---- Export: CSV + JSON, built entirely in the browser ----
 function exportScopeHunts(){
@@ -1170,14 +807,7 @@ document.getElementById('coverPrintBtn').addEventListener('click', ()=>{
   waitForImages(document.getElementById('coverPage'), ()=>window.print());
 });
 
-function setToday(){
-  const t = new Date();
-  const iso = t.getFullYear() + '-' + String(t.getMonth()+1).padStart(2,'0') + '-' + String(t.getDate()).padStart(2,'0');
-  document.getElementById('date').value = iso;
-}
 
-setToday();
-renderSpeciesGrid(); renderHunters();
 initAuth();
 loadHunts();
 </script>
