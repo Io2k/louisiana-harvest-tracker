@@ -72,14 +72,13 @@
   .tab{border:1px solid var(--line);background:var(--surface);padding:10px 16px;border-radius:999px;font-weight:700;cursor:pointer}
   .tab.active{background:var(--ink);color:var(--bg);border-color:var(--ink)}
   .grid{display:grid;grid-template-columns:1.05fr .95fr;gap:var(--s4);align-items:start}
-  /* Desktop: log + history in column 1, species + leaderboard in column 2 */
-  #log{grid-column:1}
-  #history{grid-column:1}
-  #species{grid-column:2}
-  #leaderboardCard{grid-column:2}
+  /* Desktop: two independent columns — log + history on the left, species + leaderboard on the right. Each column stacks its own cards, so the leaderboard sits right under Species no matter how long the hunt log gets. */
+  .col{display:grid;gap:var(--s4);align-content:start}
+  #colMain{grid-column:1}
+  #colSide{grid-column:2}
   @media(max-width:860px){.grid{grid-template-columns:1fr}
     /* Phone: single column, stacked in DOM order under hunt history */
-    #log,#history,#species,#leaderboardCard{grid-column:auto}}
+    #colMain,#colSide{grid-column:auto}}
   .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
   .card-head{padding:var(--s4) var(--s4) 0;display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
   .card-head h2{font-family:Georgia,serif;font-size:20px;margin:0;line-height:1.15}
@@ -307,97 +306,103 @@
   </div>
 
   <div class="grid">
-    <!-- FORM -->
-    <section class="card" id="log">
-      <div class="card-head">
-        <div><h2>Log a hunt</h2><p>Tap + / − for each species. Totals and limits update live.</p></div>
-        <span class="badge">New Entry</span>
-      </div>
-      <form class="form" id="huntForm">
-        <div class="row2">
-          <div><label for="date">Date of hunt *</label><input type="date" id="date" required></div>
-          <div><label for="timeOfDay">Shoot time</label><select id="timeOfDay"><option>Morning — sunrise</option><option>Afternoon</option><option>All day</option></select></div>
+    <div class="col" id="colMain">
+      <!-- FORM -->
+      <section class="card" id="log">
+        <div class="card-head">
+          <div><h2>Log a hunt</h2><p>Tap + / − for each species. Totals and limits update live.</p></div>
+          <span class="badge">New Entry</span>
         </div>
-
-        <div class="row2">
-          <div><label for="location">Location / Blind</label><input type="text" id="location" placeholder="e.g. Eunice — Rice Field, Blind 2"></div>
-          <div><label for="zone">Zone</label><select id="zone"><option>West Zone</option><option>East Zone</option><option>Coastal Zone</option></select></div>
-        </div>
-
-        <div>
-          <label>Who hunted? *</label>
-          <div class="hunter-add">
-            <input type="text" id="hunterInput" placeholder="Add a name — e.g. Doug Summerlin">
-            <button type="button" class="btn btn-green" id="addHunterBtn">Add</button>
+        <form class="form" id="huntForm">
+          <div class="row2">
+            <div><label for="date">Date of hunt *</label><input type="date" id="date" required></div>
+            <div><label for="timeOfDay">Shoot time</label><select id="timeOfDay"><option>Morning — sunrise</option><option>Afternoon</option><option>All day</option></select></div>
           </div>
-          <div class="quick"><span style="font-size:12px;font-weight:800;align-self:center">QUICK ADD:</span>
-            <button type="button" data-quick="Ian Oliver">Ian Oliver</button>
-            <button type="button" data-quick="Doug Summerlin">Doug Summerlin</button>
-            <button type="button" data-quick="Joseph Oliver">Joseph Oliver</button>
+
+          <div class="row2">
+            <div><label for="location">Location / Blind</label><input type="text" id="location" placeholder="e.g. Eunice — Rice Field, Blind 2"></div>
+            <div><label for="zone">Zone</label><select id="zone"><option>West Zone</option><option>East Zone</option><option>Coastal Zone</option></select></div>
           </div>
-          <div class="chips" id="hunterChips"></div>
-          <div class="hint">Tap × to remove someone. At least one hunter is needed to save.</div>
-        </div>
 
-        <div>
-          <label style="margin-bottom:8px">Ducks harvested — by species</label>
-          <div class="species-grid" id="speciesGrid"></div>
-        </div>
-
-        <div>
-          <div class="limit-row"><span id="limitText">0 birds • 0 hunters</span><span id="limitPct">Limit: 6 / hunter / day</span></div>
-          <div class="limit-bar" style="margin-top:8px"><div class="limit-fill" id="limitFill" style="width:0%"></div></div>
-          <div class="hint" id="limitHint">Add hunters to see the group limit.</div>
-        </div>
-
-        <div>
-          <label>Hunt photos (optional — up to 3)</label>
-          <div class="photo-pick">
-            <button type="button" class="btn btn-ghost" id="photoBtn">📸 Take a photo</button>
-            <button type="button" class="btn btn-ghost" id="photoFileBtn">🖼 Choose a file</button>
-            <span class="hint" id="photoName">No photos yet — JPG or PNG, up to 5 MB each.</span>
+          <div>
+            <label>Who hunted? *</label>
+            <div class="hunter-add">
+              <input type="text" id="hunterInput" placeholder="Add a name — e.g. Doug Summerlin">
+              <button type="button" class="btn btn-green" id="addHunterBtn">Add</button>
+            </div>
+            <div class="quick"><span style="font-size:12px;font-weight:800;align-self:center">QUICK ADD:</span>
+              <button type="button" data-quick="Ian Oliver">Ian Oliver</button>
+              <button type="button" data-quick="Doug Summerlin">Doug Summerlin</button>
+              <button type="button" data-quick="Joseph Oliver">Joseph Oliver</button>
+            </div>
+            <div class="chips" id="hunterChips"></div>
+            <div class="hint">Tap × to remove someone. At least one hunter is needed to save.</div>
           </div>
-          <input type="file" id="photoInput" accept="image/*" capture="environment">
-          <input type="file" id="photoFileInput" accept="image/*" multiple>
-          <div class="photo-thumbs" id="photoThumbs"></div>
+
+          <div>
+            <label style="margin-bottom:8px">Ducks harvested — by species</label>
+            <div class="species-grid" id="speciesGrid"></div>
+          </div>
+
+          <div>
+            <div class="limit-row"><span id="limitText">0 birds • 0 hunters</span><span id="limitPct">Limit: 6 / hunter / day</span></div>
+            <div class="limit-bar" style="margin-top:8px"><div class="limit-fill" id="limitFill" style="width:0%"></div></div>
+            <div class="hint" id="limitHint">Add hunters to see the group limit.</div>
+          </div>
+
+          <div>
+            <label>Hunt photos (optional — up to 3)</label>
+            <div class="photo-pick">
+              <button type="button" class="btn btn-ghost" id="photoBtn">📸 Take a photo</button>
+              <button type="button" class="btn btn-ghost" id="photoFileBtn">🖼 Choose a file</button>
+              <span class="hint" id="photoName">No photos yet — JPG or PNG, up to 5 MB each.</span>
+            </div>
+            <input type="file" id="photoInput" accept="image/*" capture="environment">
+            <input type="file" id="photoFileInput" accept="image/*" multiple>
+            <div class="photo-thumbs" id="photoThumbs"></div>
+          </div>
+
+          <div><label for="notes">Notes (optional)</label><textarea id="notes" placeholder="Wind, decoys, dog work, banded bird, who shot what…"></textarea></div>
+
+          <div>
+            <label class="public-toggle"><input type="checkbox" id="publicCheck"> <span>Make this hunt public — show it on the public board</span></label>
+            <div class="hint">Private hunts only appear in your own history. Public hunts appear on the board for everyone to see.</div>
+          </div>
+
+          <p class="status" id="saveStatus"></p>
+          <button type="submit" class="btn btn-primary" id="saveBtn" style="width:100%;font-size:16px;padding:15px">Save Hunt to Log →</button>
+          <button type="button" class="btn btn-ghost" id="resetBtn" style="width:100%">Clear counts</button>
+        </form>
+      </section>
+
+
+      <section class="card" id="history">
+        <div class="card-head"><div><h2>Hunt history</h2><p id="historySub">Most recent first</p></div><span class="badge" id="historyBadge">0 hunts</span></div>
+        <div class="export-bar" id="exportBar">
+          <select id="exportScope" aria-label="Export scope">
+            <option value="group">Whole group log</option>
+            <option value="mine">My hunts</option>
+          </select>
+          <button type="button" class="btn btn-ghost" id="exportCsvBtn">Export CSV</button>
+          <button type="button" class="btn btn-ghost" id="exportJsonBtn">Export JSON</button>
+          <button type="button" class="btn btn-green" id="bookBtn">📖 Make the season book</button>
         </div>
+        <div class="hunt-list" id="huntList"><p style="padding:12px;color:var(--muted)">Loading hunts…</p></div>
+      </section>
+    </div>
 
-        <div><label for="notes">Notes (optional)</label><textarea id="notes" placeholder="Wind, decoys, dog work, banded bird, who shot what…"></textarea></div>
+    <div class="col" id="colSide">
+      <section class="card" id="species">
+        <div class="card-head"><div><h2>Season by species</h2><p>Where your birds are coming from this year.</p></div><span class="badge" id="seasonBadge">2026–27</span></div>
+        <div class="bars" id="speciesBars"></div>
+      </section>
 
-        <div>
-          <label class="public-toggle"><input type="checkbox" id="publicCheck"> <span>Make this hunt public — show it on the public board</span></label>
-          <div class="hint">Private hunts only appear in your own history. Public hunts appear on the board for everyone to see.</div>
-        </div>
 
-        <p class="status" id="saveStatus"></p>
-        <button type="submit" class="btn btn-primary" id="saveBtn" style="width:100%;font-size:16px;padding:15px">Save Hunt to Log →</button>
-        <button type="button" class="btn btn-ghost" id="resetBtn" style="width:100%">Clear counts</button>
-      </form>
-    </section>
-
-    <section class="card" id="history">
-      <div class="card-head"><div><h2>Hunt history</h2><p id="historySub">Most recent first</p></div><span class="badge" id="historyBadge">0 hunts</span></div>
-      <div class="export-bar" id="exportBar">
-        <select id="exportScope" aria-label="Export scope">
-          <option value="group">Whole group log</option>
-          <option value="mine">My hunts</option>
-        </select>
-        <button type="button" class="btn btn-ghost" id="exportCsvBtn">Export CSV</button>
-        <button type="button" class="btn btn-ghost" id="exportJsonBtn">Export JSON</button>
-        <button type="button" class="btn btn-green" id="bookBtn">📖 Make the season book</button>
-      </div>
-      <div class="hunt-list" id="huntList"><p style="padding:12px;color:var(--muted)">Loading hunts…</p></div>
-    </section>
-
-    <section class="card" id="species">
-      <div class="card-head"><div><h2>Season by species</h2><p>Where your birds are coming from this year.</p></div><span class="badge" id="seasonBadge">2026–27</span></div>
-      <div class="bars" id="speciesBars"></div>
-    </section>
-
-    <section class="card" id="leaderboardCard">
-      <div class="card-head"><div><h2>Hunter leaderboard</h2><p>Days hunted — friendly bragging rights only.</p></div></div>
-      <div class="bars" id="leaderboard"></div>
-    </section>
+      <section class="card" id="leaderboardCard">
+        <div class="card-head"><div><h2>Hunter leaderboard</h2><p>Days hunted — friendly bragging rights only.</p></div></div>
+        <div class="bars" id="leaderboard"></div>
+      </section>
+    </div>
   </div>
 
   <footer><span>Louisiana Harvest Tracker — live, hunts save to Supabase</span><span>Photos live in the hunt-photos bucket</span></footer>
