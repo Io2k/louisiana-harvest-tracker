@@ -177,7 +177,6 @@
   .auth-links{margin-top:8px}
   .linklike{background:none;border:0;color:var(--green2);font-weight:700;cursor:pointer;padding:6px 0;min-height:0;text-decoration:underline}
   #authSignedIn{display:none;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-  #namePrompt{display:none;margin-top:10px}
   #signedOutNote{margin:10px 0 0}
   .auth-status{font-size:13px;color:var(--muted);min-height:18px}
   .auth-status.error{color:var(--danger);font-weight:700}
@@ -292,17 +291,12 @@
       <span>Signed in as <b id="signedInName"></b></span>
       <button type="button" class="btn btn-ghost" id="signOutBtn">Sign out</button>
     </div>
-    <div class="auth-row" id="namePrompt">
-      <input type="text" id="displayNameInput" placeholder="Your name for the leaderboard">
-      <button type="button" class="btn btn-green" id="saveNameBtn">Save name</button>
-    </div>
     <p class="auth-status" id="signedOutNote">Sign in to log a hunt — the board is public to read.</p>
   </div>
 
   <div class="toolbar" role="tablist" aria-label="Views">
     <button class="tab" id="logTab" onclick="location.href='log.html'">+ Log a Hunt</button>
     <button class="tab active" onclick="scrollToId('history')">Hunt History</button>
-    <button class="tab" onclick="scrollToId('species')">Season by Species</button>
   </div>
 
   <div class="grid">
@@ -553,12 +547,9 @@ async function ensureProfile(){
   }
   const meta = currentUser.user_metadata || {};
   const suggested = (meta.full_name || meta.name || '').trim() || currentUser.email.split('@')[0];
-  if (!meta.full_name && !meta.name){
-    // No name on the account — ask once.
-    document.getElementById('displayNameInput').value = suggested;
-    document.getElementById('namePrompt').style.display = 'flex';
-    return;
-  }
+  // No display name yet — save one silently from the account name or the
+  // email prefix, so the leaderboard and hunter chips just work with no
+  // extra step for the user.
   await saveProfile(suggested);
 }
 
@@ -569,7 +560,6 @@ async function saveProfile(name){
     .upsert({ id: currentUser.id, display_name: clean });
   if (error){ console.error('Profile save error:', error); return; }
   currentDisplayName = clean;
-  document.getElementById('namePrompt').style.display = 'none';
   updateAuthUI();
   renderAll();
 }
@@ -623,10 +613,6 @@ document.getElementById('forgotBtn').addEventListener('click', async ()=>{
   });
   if(error){ authStatus(error.message, true); return; }
   authStatus('If password-reset emails are live, a reset link is on its way. Until the email sender is set up, ask Ian to reset your password by hand.');
-});
-
-document.getElementById('saveNameBtn').addEventListener('click', async ()=>{
-  await saveProfile(document.getElementById('displayNameInput').value);
 });
 
 // ---- Export: CSV + JSON, built entirely in the browser ----
