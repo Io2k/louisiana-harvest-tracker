@@ -201,11 +201,7 @@
           <input type="text" id="hunterInput" placeholder="Add a name — e.g. Doug Summerlin">
           <button type="button" class="btn btn-green" id="addHunterBtn">Add</button>
         </div>
-        <div class="quick"><span style="font-size:12px;font-weight:800;align-self:center">QUICK ADD:</span>
-          <button type="button" data-quick="Ian Oliver">Ian Oliver</button>
-          <button type="button" data-quick="Doug Summerlin">Doug Summerlin</button>
-          <button type="button" data-quick="Joseph Oliver">Joseph Oliver</button>
-        </div>
+        <div class="quick" id="quickAdd"><span style="font-size:12px;font-weight:800;align-self:center">QUICK ADD:</span></div>
         <div class="chips" id="hunterChips"></div>
         <div class="hint">Tap × to remove someone. At least one hunter is needed to save.</div>
       </div>
@@ -431,7 +427,22 @@ function addHunter(name){ const n=(name||'').trim(); if(!n) return; if(hunters.s
 
 document.getElementById('addHunterBtn').addEventListener('click',()=>addHunter(document.getElementById('hunterInput').value));
 document.getElementById('hunterInput').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); addHunter(e.target.value);} });
-document.querySelectorAll('[data-quick]').forEach(b=>b.addEventListener('click',()=>addHunter(b.dataset.quick)));
+// Quick add: names pulled from hunts already logged, most frequent first.
+async function loadQuickAdd(){
+  const { data } = await supabaseClient.from('hunt_participants').select('hunter_name');
+  if (!data) return;
+  const counts = {};
+  data.forEach(r => { const n = (r.hunter_name || '').trim(); if (n) counts[n] = (counts[n] || 0) + 1; });
+  const names = Object.entries(counts).sort((a,b)=> b[1]-a[1] || a[0].localeCompare(b[0])).slice(0,9).map(([n])=>n);
+  const box = document.getElementById('quickAdd');
+  names.forEach(n=>{
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = n;
+    b.addEventListener('click', ()=>addHunter(n));
+    box.appendChild(b);
+  });
+}
 document.getElementById('cancelEditBtn').addEventListener('click', cancelEdit);
 
 // ---- Photo picker (same flow as the main app): up to 3 photos per hunt ----
@@ -668,7 +679,7 @@ document.getElementById('signOutBtn').addEventListener('click', async ()=>{
   await supabaseClient.auth.signOut();
 });
 
-renderSpeciesGrid(); renderHunters();
+renderSpeciesGrid(); renderHunters(); loadQuickAdd();
 initAuth();
 loadHunt();
 </script>

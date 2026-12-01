@@ -71,6 +71,9 @@
   .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:var(--s4) 0}
   .tab{border:1px solid var(--line);background:var(--surface);padding:10px 16px;border-radius:999px;font-weight:700;cursor:pointer}
   .tab.active{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  @keyframes pageIn{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:translateX(0)}}
+  .page-enter{animation:pageIn .3s ease-out}
+  @media (prefers-reduced-motion:reduce){.page-enter{animation:none}}
   .grid{display:grid;grid-template-columns:1.05fr .95fr;gap:var(--s4);align-items:start}
   /* Desktop: two independent columns — log + history on the left, species + leaderboard on the right. Each column stacks its own cards, so the leaderboard sits right under Species no matter how long the hunt log gets. */
   .col{display:grid;gap:var(--s4);align-content:start}
@@ -235,8 +238,6 @@
     *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   }
   .page-narrow{max-width:720px;margin:0 auto}
-  .back-link{margin:0 0 12px}
-  .back-link a{text-decoration:none;font-weight:700}
   #signedInLine{padding:0 var(--s4) var(--s2);font-size:14px;color:var(--muted)}
   #signedOutMsg{padding:0 var(--s4) var(--s4)}
   .linklike{background:none;border:0;padding:0;color:var(--green2);font-weight:700;cursor:pointer;text-decoration:underline;min-height:0}
@@ -244,8 +245,11 @@
 </head>
 <body>
   <div class="wrap page-narrow">
-    <p class="back-link"><a href="./">← Back to the board</a></p>
-    <section class="card" id="logCard">
+    <div class="toolbar" role="tablist" aria-label="Views">
+      <button class="tab active" id="logTab">+ Log a Hunt</button>
+      <button class="tab" onclick="location.href='./'">Hunt History</button>
+    </div>
+    <section class="card page-enter" id="logCard">
       <div class="card-head">
         <div><h2>Log a hunt</h2><p>Tap + / − for each species. Totals and limits update live.</p></div>
         <span class="badge">New Entry</span>
@@ -272,11 +276,7 @@
             <input type="text" id="hunterInput" placeholder="Add a name — e.g. Doug Summerlin">
             <button type="button" class="btn btn-green" id="addHunterBtn">Add</button>
           </div>
-          <div class="quick"><span style="font-size:12px;font-weight:800;align-self:center">QUICK ADD:</span>
-            <button type="button" data-quick="Ian Oliver">Ian Oliver</button>
-            <button type="button" data-quick="Doug Summerlin">Doug Summerlin</button>
-            <button type="button" data-quick="Joseph Oliver">Joseph Oliver</button>
-          </div>
+          <div class="quick" id="quickAdd"><span style="font-size:12px;font-weight:800;align-self:center">QUICK ADD:</span></div>
           <div class="chips" id="hunterChips"></div>
           <div class="hint">Tap × to remove someone. At least one hunter is needed to save.</div>
         </div>
@@ -408,7 +408,22 @@ function addHunter(name){ const n=(name||'').trim(); if(!n) return; if(hunters.s
 
 document.getElementById('addHunterBtn').addEventListener('click',()=>addHunter(document.getElementById('hunterInput').value));
 document.getElementById('hunterInput').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); addHunter(e.target.value);} });
-document.querySelectorAll('[data-quick]').forEach(b=>b.addEventListener('click',()=>addHunter(b.dataset.quick)));
+// Quick add: names pulled from hunts already logged, most frequent first.
+async function loadQuickAdd(){
+  const { data } = await supabaseClient.from('hunt_participants').select('hunter_name');
+  if (!data) return;
+  const counts = {};
+  data.forEach(r => { const n = (r.hunter_name || '').trim(); if (n) counts[n] = (counts[n] || 0) + 1; });
+  const names = Object.entries(counts).sort((a,b)=> b[1]-a[1] || a[0].localeCompare(b[0])).slice(0,9).map(([n])=>n);
+  const box = document.getElementById('quickAdd');
+  names.forEach(n=>{
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = n;
+    b.addEventListener('click', ()=>addHunter(n));
+    box.appendChild(b);
+  });
+}
 document.getElementById('resetBtn').addEventListener('click',()=>{
   SPECIES.forEach(s=>counts[s.id]=0); renderSpeciesGrid();
 });
@@ -556,6 +571,7 @@ async function handleSession(session){
   currentUser = session?.user || null;
   currentDisplayName = null;
   document.getElementById('huntForm').style.display = currentUser ? '' : 'none';
+  document.getElementById('logTab').style.display = currentUser ? '' : 'none';
   document.getElementById('signedOutMsg').style.display = currentUser ? 'none' : 'block';
   document.getElementById('signedInLine').style.display = currentUser ? 'block' : 'none';
   if (currentUser){
@@ -577,7 +593,7 @@ document.getElementById('signOutBtn').addEventListener('click', async ()=>{
 });
 
 setToday();
-renderSpeciesGrid(); renderHunters(); renderPhotoThumbs();
+renderSpeciesGrid(); renderHunters(); renderPhotoThumbs(); loadQuickAdd();
 supabaseClient.auth.getSession().then(({ data }) => handleSession(data.session));
 supabaseClient.auth.onAuthStateChange((_event, session) => handleSession(session));
 </script>

@@ -71,6 +71,9 @@
   .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:var(--s4) 0}
   .tab{border:1px solid var(--line);background:var(--surface);padding:10px 16px;border-radius:999px;font-weight:700;cursor:pointer}
   .tab.active{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  @keyframes pageIn{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:translateX(0)}}
+  .page-enter{animation:pageIn .3s ease-out}
+  @media (prefers-reduced-motion:reduce){.page-enter{animation:none}}
   .grid{display:grid;grid-template-columns:1.05fr .95fr;gap:var(--s4);align-items:start}
   /* Desktop: two independent columns — log + history on the left, species + leaderboard on the right. Each column stacks its own cards, so the leaderboard sits right under Species no matter how long the hunt log gets. */
   .col{display:grid;gap:var(--s4);align-content:start}
@@ -276,12 +279,12 @@
   <!-- AUTH -->
   <div class="auth-bar" id="authBar">
     <div id="authSignedOut">
-      <div class="auth-row">
-        <input type="email" id="authEmail" placeholder="Email" autocomplete="email">
-        <input type="password" id="authPassword" placeholder="Password (6+ characters)" autocomplete="current-password">
-        <button type="button" class="btn btn-green" id="signInBtn">Sign in</button>
+      <form class="auth-row" id="signInForm">
+        <input type="email" id="authEmail" placeholder="Email" autocomplete="username" enterkeyhint="next">
+        <input type="password" id="authPassword" placeholder="Password (6+ characters)" autocomplete="current-password" enterkeyhint="go">
+        <button type="submit" class="btn btn-green" id="signInBtn">Sign in</button>
         <a class="btn btn-ghost" href="signup.html">Create account</a>
-      </div>
+      </form>
       <div class="auth-row auth-links">
         <button type="button" class="linklike" id="forgotBtn">Forgot password?</button>
         <span class="auth-status" id="authStatus"></span>
@@ -299,7 +302,7 @@
     <button class="tab active" onclick="scrollToId('history')">Hunt History</button>
   </div>
 
-  <div class="grid">
+  <div class="grid page-enter">
     <div class="col" id="colMain">
       <section class="card" id="history">
         <div class="card-head"><div><h2>Hunt history</h2><p id="historySub">Most recent first</p></div><span class="badge" id="historyBadge">0 hunts</span></div>
@@ -318,7 +321,7 @@
 
     <div class="col" id="colSide">
       <section class="card" id="species">
-        <div class="card-head"><div><h2>Season by species</h2><p id="speciesSub">Where your birds are coming from this year.</p></div><span class="badge" id="seasonBadge">2026–27</span></div>
+        <div class="card-head"><div><h2>Season by species</h2><p id="speciesSub">Where your birds are coming from this year.</p></div><div style="display:flex;gap:8px;align-items:center"><select id="speciesSort" aria-label="Sort species"><option value="most" selected>Most birds</option><option value="fewest">Fewest birds</option><option value="az">A–Z</option></select><span class="badge" id="seasonBadge">2026–27</span></div></div>
         <div class="bars" id="speciesBars"></div>
       </section>
 
@@ -423,6 +426,8 @@ document.getElementById('seasonSelect').addEventListener('change',()=>{
   if(document.body.classList.contains('view-cover')) renderCover();
 });
 
+document.getElementById('speciesSort').addEventListener('change', renderAll);
+
 // ---- Load from Supabase ----
 async function loadHunts(){
   try{
@@ -508,7 +513,8 @@ function renderAll(){
   }
   // Species bars
   const max=Math.max(1,...Object.values(myAgg));
-  const sorted=SPECIES.map(s=>({s,v:myAgg[s.id]||0})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
+  const sortMode=document.getElementById('speciesSort').value;
+  const sorted=SPECIES.map(s=>({s,v:myAgg[s.id]||0})).filter(x=>x.v>0).sort((a,b)=> sortMode==='fewest' ? a.v-b.v : sortMode==='az' ? a.s.name.localeCompare(b.s.name) : b.v-a.v);
   document.getElementById('speciesBars').innerHTML= sorted.length? sorted.map(({s,v})=>`<div class="bar-row"><span style="font-weight:700">${s.name}</span><div class="bar-track"><div class="bar-fill ${s.color}" style="width:${Math.round(v/max*100)}%"></div></div><b>${v}</b></div>`).join('') : '<p style="color:var(--muted)">No birds yet.</p>';
   // Leaderboard by days hunted
   const days={}; historyHunts.forEach(h=>h.hunters.forEach(n=>days[n]=(days[n]||0)+1));
@@ -591,7 +597,8 @@ function updateAuthUI(){
   document.getElementById('exportBar').style.display = signedIn ? '' : 'none';
 }
 
-document.getElementById('signInBtn').addEventListener('click', async ()=>{
+document.getElementById('signInForm').addEventListener('submit', async (e)=>{
+  e.preventDefault();
   const email = document.getElementById('authEmail').value.trim();
   const password = document.getElementById('authPassword').value;
   if(!email || !password){ authStatus('Enter your email and password.', true); return; }
