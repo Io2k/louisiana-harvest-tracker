@@ -393,13 +393,13 @@
 
     <div class="col" id="colSide">
       <section class="card" id="species">
-        <div class="card-head"><div><h2>Season by species</h2><p>Where your birds are coming from this year.</p></div><span class="badge" id="seasonBadge">2026–27</span></div>
+        <div class="card-head"><div><h2>Season by species</h2><p id="speciesSub">Where your birds are coming from this year.</p></div><span class="badge" id="seasonBadge">2026–27</span></div>
         <div class="bars" id="speciesBars"></div>
       </section>
 
 
       <section class="card" id="leaderboardCard">
-        <div class="card-head"><div><h2>Hunter leaderboard</h2><p>Days hunted — friendly bragging rights only.</p></div></div>
+        <div class="card-head"><div><h2>Hunter leaderboard</h2><p id="leaderboardSub">Days hunted — friendly bragging rights only.</p></div></div>
         <div class="bars" id="leaderboard"></div>
       </section>
     </div>
@@ -674,6 +674,11 @@ function renderAll(){
   const historyHunts = currentUser ? hunts.filter(h => h.owner_id === currentUser.id) : hunts;
   const agg={}; SPECIES.forEach(s=>agg[s.id]=0);
   hunts.forEach(h=>{ for(const k in h.counts) agg[k]=(agg[k]||0)+h.counts[k]; });
+  // Species bars and leaderboard are personal when signed in, like
+  // history (historyHunts is already owner-filtered). The header stats
+  // above stay group-wide.
+  const myAgg={}; SPECIES.forEach(s=>myAgg[s.id]=0);
+  historyHunts.forEach(h=>{ for(const k in h.counts) myAgg[k]=(myAgg[k]||0)+h.counts[k]; });
   // Stats
   const total=hunts.reduce((a,h)=>a+totalOf(h.counts),0);
   document.getElementById('statTotal').textContent=total;
@@ -683,6 +688,8 @@ function renderAll(){
   document.getElementById('statTop').textContent= top && top.v? top.s.name : '—';
   document.getElementById('statTopSub').textContent= top && top.v? `${top.v} birds this season` : 'most harvested';
   document.getElementById('historySub').textContent = currentUser ? 'Your hunts — most recent first' : 'Most recent first';
+  document.getElementById('speciesSub').textContent = currentUser ? 'Your birds this year.' : 'Where your birds are coming from this year.';
+  document.getElementById('leaderboardSub').textContent = currentUser ? 'Days hunted with you — friendly bragging rights only.' : 'Days hunted — friendly bragging rights only.';
   document.getElementById('historyBadge').textContent=`${historyHunts.length} hunt${historyHunts.length===1?'':'s'}`;
   // Hunt history: compact list — each row links to its own detail page
   const list=document.getElementById('huntList');
@@ -702,11 +709,11 @@ function renderAll(){
     }).join('');
   }
   // Species bars
-  const max=Math.max(1,...Object.values(agg));
-  const sorted=SPECIES.map(s=>({s,v:agg[s.id]||0})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
+  const max=Math.max(1,...Object.values(myAgg));
+  const sorted=SPECIES.map(s=>({s,v:myAgg[s.id]||0})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
   document.getElementById('speciesBars').innerHTML= sorted.length? sorted.map(({s,v})=>`<div class="bar-row"><span style="font-weight:700">${s.name}</span><div class="bar-track"><div class="bar-fill ${s.color}" style="width:${Math.round(v/max*100)}%"></div></div><b>${v}</b></div>`).join('') : '<p style="color:var(--muted)">No birds yet.</p>';
   // Leaderboard by days hunted
-  const days={}; hunts.forEach(h=>h.hunters.forEach(n=>days[n]=(days[n]||0)+1));
+  const days={}; historyHunts.forEach(h=>h.hunters.forEach(n=>days[n]=(days[n]||0)+1));
   const leaders=Object.entries(days).sort((a,b)=>b[1]-a[1]);
   const lmax=Math.max(1,...leaders.map(x=>x[1]));
   document.getElementById('leaderboard').innerHTML= leaders.length? leaders.map(([n,v])=>`<div class="bar-row"><span style="font-weight:700">${escapeHTML(n)}</span><div class="bar-track"><div class="bar-fill alt" style="width:${Math.round(v/lmax*100)}%"></div></div><b>${v}d</b></div>`).join('') : '<p style="color:var(--muted)">No hunters yet.</p>';
