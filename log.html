@@ -451,9 +451,9 @@ async function loadSpeciesTotals(){
 
 // Header stats (group-wide, current season) so this page matches the board.
 async function loadHeaderStats(){
-  const { data: hunts } = await supabaseClient.from('hunts').select('id,date');
+  const { data: hunts } = await supabaseClient.from('hunts').select('id,hunt_date');
   if (!hunts) return;
-  const inSeason = hunts.filter(h => h.date >= '2026-09-01' && h.date <= '2027-03-31');
+  const inSeason = hunts.filter(h => h.hunt_date >= '2026-09-01' && h.hunt_date <= '2027-03-31');
   let total = 0; const agg = {};
   if (inSeason.length){
     const { data: sp } = await supabaseClient.from('hunt_species').select('species,count').in('hunt_id', inSeason.map(h=>h.id));
