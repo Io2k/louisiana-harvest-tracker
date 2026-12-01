@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="canonical" href="https://harvest.applifyhq.com/signup" />
+<link rel="icon" href="data:," />
+<title>Create account — Louisiana Harvest Tracker</title>
+<script>
+  // Canonical host: pages.dev stays live as a Cloudflare fallback, but the
+  // app always presents as harvest.applifyhq.com. Redirect only when we
+  // actually arrived on a *.pages.dev host; applifyhq.com never redirects,
+  // so this cannot loop.
+  (function(){
+    if (typeof location !== 'undefined' && location.hostname.slice(-10) === '.pages.dev') {
+      location.replace('https://harvest.applifyhq.com' + location.pathname + location.search + location.hash);
+    }
+  })();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --bg:#F6F1E6; --bg2:#EDE6D6; --surface:#FFFEF9; --surface2:#F3EEDF;
+    --ink:#1C2B22; --muted:#6B7A6E; --line:#DDD3BB;
+    --green:#1E3D2E; --green2:#2A5A42; --moss:#5C7A4A;
+    --brass:#C07A1F; --brass2:#E8A33D; --orange:#D95D26;
+    --teal:#2A7A7A; --brown:#6B4A2F;
+    --chip:#EAF0E2; --danger:#B42318;
+    --shadow:0 10px 30px rgba(28,43,34,.10);
+    --radius:16px;
+    --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:ui-sans-system,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;line-height:1.5;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:var(--s5) var(--s4);padding-left:max(var(--s4),env(safe-area-inset-left));padding-right:max(var(--s4),env(safe-area-inset-right))}
+  a{color:var(--green2)}
+  button,input{font:inherit}
+  button{min-height:44px}
+  button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;width:100%;max-width:480px;padding:var(--s5)}
+  .card h1{font-family:Georgia,serif;font-size:24px;margin:0 0 var(--s2);line-height:1.15}
+  .card p{margin:0 0 var(--s4);color:var(--muted);font-size:14px}
+  .field{margin-bottom:var(--s3)}
+  .field label{display:block;font-weight:700;font-size:14px;margin-bottom:6px}
+  .field input{width:100%;border:1px solid var(--line);background:var(--surface2);border-radius:12px;padding:12px 14px;color:var(--ink);min-width:0}
+  .btn{border:0;border-radius:12px;padding:12px 16px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%}
+  .btn-green{background:var(--green);color:#FFF8E6}
+  @media(prefers-color-scheme:dark){.btn-green{background:#2F5D43;color:white}}
+  .btn:disabled{opacity:.55;cursor:not-allowed}
+  .status{font-size:14px;color:var(--muted);min-height:20px;margin:var(--s3) 0 0}
+  .status.error{color:var(--danger);font-weight:700}
+  .status.ok{color:var(--green2);font-weight:700}
+  .signin-link{margin-top:var(--s4);text-align:center}
+  @media(max-width:520px){.card{padding:var(--s4)}}
+</style>
+</head>
+<body>
+  <main class="card">
+    <h1>Create your account</h1>
+    <p>One account for the Louisiana Harvest Tracker. We&rsquo;ll email you a confirmation link to finish signing up.</p>
+    <form id="signupForm">
+      <div class="field">
+        <label for="suEmail">Email</label>
+        <input type="email" id="suEmail" placeholder="you@example.com" autocomplete="email" required />
+      </div>
+      <div class="field">
+        <label for="suPassword">Password</label>
+        <input type="password" id="suPassword" placeholder="Password (6+ characters)" autocomplete="new-password" required />
+      </div>
+      <div class="field">
+        <label for="suPassword2">Confirm password</label>
+        <input type="password" id="suPassword2" placeholder="Repeat your password" autocomplete="new-password" required />
+      </div>
+      <button type="submit" class="btn btn-green" id="suBtn">Create account</button>
+    </form>
+    <p class="status" id="suStatus"></p>
+    <p class="signin-link">Already have an account? <a href="./">Sign in</a></p>
+  </main>
+<script>
+  const SUPABASE_URL = "https://wmqvzljpaydydidnvvbe.supabase.co";
+  const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndtcXZ6bGpwYXlkeWRpZG52dmJlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3Mzc5OTksImV4cCI6MjExMTMxMzk5OX0.B8KptWycqMl8wIMJlLtStDoM1FRfketxkmm6mKzmcmU";
+  const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  // Already signed in? No need for this page.
+  supabaseClient.auth.getSession().then(({ data }) => {
+    if (data.session) location.replace('./');
+  });
+
+  function setStatus(msg, kind){
+    const el = document.getElementById('suStatus');
+    el.textContent = msg || '';
+    el.classList.toggle('error', kind === 'error');
+    el.classList.toggle('ok', kind === 'ok');
+  }
+
+  document.getElementById('signupForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = document.getElementById('suEmail').value.trim();
+    const pw = document.getElementById('suPassword').value;
+    const pw2 = document.getElementById('suPassword2').value;
+    const btn = document.getElementById('suBtn');
+    if (!email || !pw){ setStatus('Enter an email and a password.', 'error'); return; }
+    if (pw.length < 6){ setStatus('Password must be at least 6 characters.', 'error'); return; }
+    if (pw !== pw2){ setStatus('Passwords do not match.', 'error'); return; }
+    btn.disabled = true;
+    setStatus('Creating your account…');
+    const { data, error } = await supabaseClient.auth.signUp({ email, password: pw });
+    btn.disabled = false;
+    if (error){ setStatus(error.message, 'error'); return; }
+    if (data.session){
+      setStatus('Account created — you are signed in.', 'ok');
+      setTimeout(() => location.replace('./'), 800);
+    } else {
+      setStatus('Account created — check your email for the confirmation link, then sign in.', 'ok');
+    }
+  });
+</script>
+</body>
+</html>

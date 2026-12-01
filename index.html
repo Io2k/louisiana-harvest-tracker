@@ -281,7 +281,7 @@
         <input type="email" id="authEmail" placeholder="Email" autocomplete="email">
         <input type="password" id="authPassword" placeholder="Password (6+ characters)" autocomplete="current-password">
         <button type="button" class="btn btn-green" id="signInBtn">Sign in</button>
-        <button type="button" class="btn btn-ghost" id="signUpBtn">Create account</button>
+        <a class="btn btn-ghost" href="signup.html">Create account</a>
       </div>
       <div class="auth-row auth-links">
         <button type="button" class="linklike" id="forgotBtn">Forgot password?</button>
@@ -669,6 +669,9 @@ async function loadHunts(){
 
 function renderAll(){
   const hunts = huntsInSeason();
+  // Hunt history is personal when signed in: only the user's own hunts.
+  // Signed out, it lists the public hunts on the board.
+  const historyHunts = currentUser ? hunts.filter(h => h.owner_id === currentUser.id) : hunts;
   const agg={}; SPECIES.forEach(s=>agg[s.id]=0);
   hunts.forEach(h=>{ for(const k in h.counts) agg[k]=(agg[k]||0)+h.counts[k]; });
   // Stats
@@ -679,16 +682,17 @@ function renderAll(){
   const top=SPECIES.map(s=>({s,v:agg[s.id]||0})).sort((a,b)=>b.v-a.v)[0];
   document.getElementById('statTop').textContent= top && top.v? top.s.name : '—';
   document.getElementById('statTopSub').textContent= top && top.v? `${top.v} birds this season` : 'most harvested';
-  document.getElementById('historyBadge').textContent=`${hunts.length} hunt${hunts.length===1?'':'s'}`;
+  document.getElementById('historySub').textContent = currentUser ? 'Your hunts — most recent first' : 'Most recent first';
+  document.getElementById('historyBadge').textContent=`${historyHunts.length} hunt${historyHunts.length===1?'':'s'}`;
   // Hunt history: compact list — each row links to its own detail page
   const list=document.getElementById('huntList');
-  if(!hunts.length){
+  if(!historyHunts.length){
     list.innerHTML = currentUser
       ? '<p style="padding:12px;color:var(--muted)">No hunts yet this season — log your first one on the left.</p>'
       : '<p style="padding:12px;color:var(--muted)">No public hunts yet this season — hunts are private by default and only hunts marked public appear here. Sign in to log yours.</p>';
   }
   else{
-    list.innerHTML=hunts.map(h=>{
+    list.innerHTML=historyHunts.map(h=>{
       const tot=totalOf(h.counts);
       const visBadge = h.is_public ? '' : ' <span class="private-pill">Private</span>';
       return `<a class="hunt-row" href="hunt.html?id=${encodeURIComponent(h.id)}">
@@ -821,11 +825,9 @@ document.getElementById('huntForm').addEventListener('submit', async e=>{
 });
 
 // ---- Accounts: email/password via Supabase Auth ----
-// Email confirmation stays OFF in the dashboard until Resend custom SMTP
-// is configured (once the domain is registered). With confirmation off,
-// signUp signs the user straight in; when confirmation is flipped on
-// later, signUp returns no session and the user confirms by email first —
-// the code below handles both, so nothing changes here.
+// Account creation lives on signup.html — this page only signs in.
+// Email confirmation is ON (Resend SMTP live since Dec 1, 2026), so a
+// new sign-up returns no session until the user confirms by email.
 async function initAuth(){
   const { data } = await supabaseClient.auth.getSession();
   handleSession(data.session);
@@ -909,18 +911,6 @@ function updateAuthUI(){
   document.getElementById('exportBar').style.display = signedIn ? '' : 'none';
   renderPhotoThumbs();
 }
-
-document.getElementById('signUpBtn').addEventListener('click', async ()=>{
-  const email = document.getElementById('authEmail').value.trim();
-  const password = document.getElementById('authPassword').value;
-  if(!email || !password){ authStatus('Enter an email and a password first.', true); return; }
-  if(password.length < 6){ authStatus('Password must be at least 6 characters.', true); return; }
-  authStatus('Creating your account…');
-  const { data, error } = await supabaseClient.auth.signUp({ email, password });
-  if(error){ authStatus(error.message, true); return; }
-  if(data.session){ authStatus('Account created — you are signed in.'); }
-  else { authStatus('Account created — check your email for the confirmation link, then sign in.'); }
-});
 
 document.getElementById('signInBtn').addEventListener('click', async ()=>{
   const email = document.getElementById('authEmail').value.trim();
