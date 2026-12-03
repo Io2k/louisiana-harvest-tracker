@@ -67,6 +67,7 @@
   .hstat{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:12px 14px}
   .hstat b{font-size:26px;line-height:1;display:block;font-family:Georgia,serif}
   .hstat span{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#D8CCA8;font-weight:700}
+  .hero-note{margin:0 2px;font-size:12px;color:#D8CCA8;opacity:.85}
   /* LAYOUT */
   .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:var(--s4) 0}
   .tab{border:1px solid var(--line);background:var(--surface);padding:10px 16px;border-radius:999px;font-weight:700;cursor:pointer}
@@ -286,6 +287,7 @@
       <div class="hstat"><span>Avg / Hunt</span><b id="statAvg">0</b><small>birds per outing</small></div>
       <div class="hstat"><span>Top Species</span><b id="statTop" style="font-size:20px;line-height:1.1;padding-top:4px">—</b><small id="statTopSub">most harvested</small></div>
     </div>
+    <p class="hero-note">Season totals show public hunts only — private hunts aren't counted here.</p>
   </header>
 
   <!-- WHAT'S NEW -->
@@ -555,18 +557,21 @@ function renderAll(){
   // Hunt history is personal when signed in: only the user's own hunts.
   // Signed out, it lists the public hunts on the board.
   const historyHunts = currentUser ? hunts.filter(h => h.owner_id === currentUser.id) : hunts;
+  // Season totals are public-only: private hunts (others' or your own)
+  // must not leak into the group numbers a signed-in viewer sees.
+  const publicHunts = hunts.filter(h => h.is_public);
   const agg={}; SPECIES.forEach(s=>agg[s.id]=0);
-  hunts.forEach(h=>{ for(const k in h.counts) agg[k]=(agg[k]||0)+h.counts[k]; });
+  publicHunts.forEach(h=>{ for(const k in h.counts) agg[k]=(agg[k]||0)+h.counts[k]; });
   // Species bars and leaderboard are personal when signed in, like
   // history (historyHunts is already owner-filtered). The header stats
-  // above stay group-wide.
+  // above are public-only.
   const myAgg={}; SPECIES.forEach(s=>myAgg[s.id]=0);
   historyHunts.forEach(h=>{ for(const k in h.counts) myAgg[k]=(myAgg[k]||0)+h.counts[k]; });
-  // Stats
-  const total=hunts.reduce((a,h)=>a+totalOf(h.counts),0);
+  // Stats — public hunts only (see publicHunts above).
+  const total=publicHunts.reduce((a,h)=>a+totalOf(h.counts),0);
   document.getElementById('statTotal').textContent=total;
-  document.getElementById('statHunts').textContent=hunts.length;
-  document.getElementById('statAvg').textContent= hunts.length? (total/hunts.length).toFixed(1) : '0';
+  document.getElementById('statHunts').textContent=publicHunts.length;
+  document.getElementById('statAvg').textContent= publicHunts.length? (total/publicHunts.length).toFixed(1) : '0';
   const top=SPECIES.map(s=>({s,v:agg[s.id]||0})).sort((a,b)=>b.v-a.v)[0];
   document.getElementById('statTop').textContent= top && top.v? top.s.name : '—';
   document.getElementById('statTopSub').textContent= top && top.v? `${top.v} birds this season` : 'most harvested';
