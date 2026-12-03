@@ -172,6 +172,9 @@
   .bar-fill.teal{background:var(--teal)}
   .toast{position:fixed;left:50%;transform:translateX(-50%) translateY(20px);bottom:max(18px,env(safe-area-inset-bottom));background:#16241C;color:#FFF8E6;padding:13px 16px;border-radius:999px;font-weight:800;box-shadow:0 10px 30px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:.25s;z-index:50;max-width:92vw;text-align:center}
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .confirm-overlay{position:fixed;inset:0;background:rgba(22,36,28,.5);z-index:70;display:none;align-items:center;justify-content:center;padding:20px}
+  .confirm-box{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px;max-width:420px;width:100%;box-shadow:0 18px 50px rgba(0,0,0,.3)}
+  .confirm-box p{margin:0 0 16px;font-weight:600;line-height:1.45}
   footer{margin-top:var(--s5);padding-top:var(--s3);border-top:1px solid var(--line);color:var(--muted);font-size:13px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
   /* AUTH */
   .auth-bar{margin:var(--s4) 0 0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:var(--s4)}
@@ -371,6 +374,15 @@
     </div>
   </div>
   <div class="toast" id="toast">Hunt saved ✓</div>
+  <div class="confirm-overlay" id="confirmOverlay">
+    <div class="confirm-box">
+      <p id="confirmMsg"></p>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button type="button" class="btn btn-ghost" id="confirmCancel">Cancel</button>
+        <button type="button" class="btn btn-primary" id="confirmOk">Confirm</button>
+      </div>
+    </div>
+  </div>
 <script>
 // Blinds page: create a hunting crew, join one with a code, and see the
 // crew's shared hunts, stats, and members. Same Supabase config and
@@ -418,6 +430,19 @@ function escapeHTML(str){
 function totalOf(c){ return Object.values(c).reduce((a,b)=>a+(b||0),0) }
 function fmtDate(iso){ try{ const d=new Date(iso+'T12:00:00'); return d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'}) }catch(e){ return iso } }
 function showToast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2600); }
+// In-page confirm dialog — replaces native confirm(), which automated
+// browsers auto-dismiss (so Delete / Regenerate silently did nothing).
+function askConfirm(msg){
+  return new Promise(resolve=>{
+    const ov=document.getElementById('confirmOverlay');
+    document.getElementById('confirmMsg').textContent=msg;
+    ov.style.display='flex';
+    const done=(v)=>{ ov.style.display='none'; resolve(v); };
+    document.getElementById('confirmOk').onclick=()=>done(true);
+    document.getElementById('confirmCancel').onclick=()=>done(false);
+    ov.onclick=(e)=>{ if(e.target===ov) done(false); };
+  });
+}
 function currentSeasonKey(){ return document.getElementById('seasonSelect').value; }
 function createStatus(msg, isError){ const el=document.getElementById('createStatus'); el.textContent=msg||''; el.classList.toggle('error', !!isError); }
 function joinStatus(msg, isError){ const el=document.getElementById('joinStatus'); el.textContent=msg||''; el.classList.toggle('error', !!isError); }
@@ -666,7 +691,7 @@ document.getElementById('copyCodeBtn').addEventListener('click', ()=>{ if (curre
 
 document.getElementById('leaveBlindBtn').addEventListener('click', async ()=>{
   if (!currentBlind) return;
-  if (!confirm(`Leave ${currentBlind.name}? You'll lose access to its shared hunts right away. Hunts you shared to it stay shared until you unshare them.`)) return;
+  if (!(await askConfirm(`Leave ${currentBlind.name}? You'll lose access to its shared hunts right away. Hunts you shared to it stay shared until you unshare them.`))) return;
   const { error } = await supabaseClient.from('blind_members').delete().eq('blind_id', currentBlind.id).eq('user_id', currentUser.id);
   if (error){ detailStatus('Could not leave: ' + error.message, true); return; }
   showToast(`Left ${currentBlind.name}`);
@@ -677,7 +702,7 @@ document.getElementById('leaveBlindBtn').addEventListener('click', async ()=>{
 async function removeMember(userId){
   if (!currentBlind) return;
   const name = profilesById[userId] || 'this hunter';
-  if (!confirm(`Remove ${name} from ${currentBlind.name}? They'll lose access to its shared hunts right away.`)) return;
+  if (!(await askConfirm(`Remove ${name} from ${currentBlind.name}? They'll lose access to its shared hunts right away.`))) return;
   const { error } = await supabaseClient.from('blind_members').delete().eq('blind_id', currentBlind.id).eq('user_id', userId);
   if (error){ detailStatus('Could not remove: ' + error.message, true); return; }
   showToast('Removed from the blind');
@@ -686,7 +711,7 @@ async function removeMember(userId){
 
 document.getElementById('regenCodeBtn').addEventListener('click', async ()=>{
   if (!currentBlind) return;
-  if (!confirm('Generate a new join code? The old code stops working for new joiners — current members stay in.')) return;
+  if (!(await askConfirm('Generate a new join code? The old code stops working for new joiners — current members stay in.'))) return;
   const code = genCode();
   const { error } = await supabaseClient.from('blinds').update({ code }).eq('id', currentBlind.id);
   if (error){ detailStatus('Could not regenerate the code: ' + error.message, true); return; }
@@ -697,7 +722,7 @@ document.getElementById('regenCodeBtn').addEventListener('click', async ()=>{
 
 document.getElementById('deleteBlindBtn').addEventListener('click', async ()=>{
   if (!currentBlind) return;
-  if (!confirm(`Delete ${currentBlind.name}? Everyone loses access at once. Hunts shared only to this blind become private again; hunts that were also public stay public. This cannot be undone.`)) return;
+  if (!(await askConfirm(`Delete ${currentBlind.name}? Everyone loses access at once. Hunts shared only to this blind become private again; hunts that were also public stay public. This cannot be undone.`))) return;
   const { error } = await supabaseClient.from('blinds').delete().eq('id', currentBlind.id);
   if (error){ detailStatus('Could not delete: ' + error.message, true); return; }
   showToast('Blind deleted');
