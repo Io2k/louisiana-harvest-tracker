@@ -60,6 +60,7 @@
   .card-head p{margin:4px 0 0;color:var(--muted);font-size:14px}
   .badge{font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:800;background:var(--chip);padding:6px 9px;border-radius:999px;white-space:nowrap}
   .private-pill{font-size:10px;letter-spacing:.08em;text-transform:uppercase;font-weight:800;background:var(--surface2);border:1px solid var(--line);color:var(--muted);padding:4px 7px;border-radius:999px;white-space:nowrap;vertical-align:middle}
+  .blind-pill{font-size:10px;letter-spacing:.08em;text-transform:uppercase;font-weight:800;background:var(--chip);border:1px solid var(--line);color:var(--green2);padding:4px 7px;border-radius:999px;white-space:nowrap;vertical-align:middle}
   .public-toggle{display:flex;gap:10px;align-items:flex-start;font-size:14px;font-weight:700;cursor:pointer;line-height:1.4}
   .public-toggle input{width:22px;height:22px;flex:none;margin-top:1px;accent-color:var(--green)}
   .form{padding:var(--s4);display:grid;gap:var(--s4)}
@@ -239,6 +240,13 @@
         <div class="hint">Private hunts only appear in your own history. Public hunts appear on the board for everyone to see.</div>
       </div>
 
+      <div>
+        <label for="blindSelect">Share with a blind (optional)</label>
+        <select id="blindSelect"><option value="">Not shared with a blind</option></select>
+        <div class="hint" id="blindHint" style="display:none">You don't belong to any blinds yet — join or create one on the Blinds page first.</div>
+      </div>
+      <p class="hint" id="visibilitySummary" style="font-weight:700;color:var(--ink)">Private — only you can see this hunt.</p>
+
       <p class="status" id="saveStatus"></p>
       <button type="submit" class="btn btn-primary" id="saveEditBtn" style="width:100%;font-size:16px;padding:15px">Save changes</button>
       <button type="button" class="btn btn-ghost" id="cancelEditBtn" style="width:100%">Cancel</button>
@@ -284,6 +292,7 @@ let speciesTotals = {}; let entrySortMode = 'most';
 let saving = false;
 let currentUser = null;
 let currentDisplayName = null;
+let myBlinds = [];          // blinds the user belongs to, for the share dropdown
 let profilesById = {};
 let photoItems = [];        // working photo set for the edit form: {kind:'url',url} or {kind:'file',file,preview}
 
@@ -345,9 +354,10 @@ function detailHTML(h){
   const perHunter = h.hunters.length ? (tot/h.hunters.length).toFixed(1) + ' / hunter' : '';
   const loggedBy = h.owner_id && profilesById[h.owner_id] ? 'Logged by ' + escapeHTML(profilesById[h.owner_id]) : '';
   const visBadge = h.is_public ? '' : ' <span class="private-pill">Private</span>';
+  const blindBadge = h.blind_name ? ` <span class="blind-pill">Blind · ${escapeHTML(h.blind_name)}</span>` : '';
   return `<div class="hunt-detail">
     ${gallery}
-    <div class="hunt-top"><div><div class="hunt-date">${fmtDate(h.date)}${visBadge}</div><div class="hunt-loc">${escapeHTML(h.location)||'No location'}${h.zone?' • '+escapeHTML(h.zone):''}${h.time?' • '+escapeHTML(h.time):''}</div></div><div class="total-bubble"><b>${tot}</b><span>Bird${tot===1?'':'s'}</span></div></div>
+    <div class="hunt-top"><div><div class="hunt-date">${fmtDate(h.date)}${visBadge}${blindBadge}</div><div class="hunt-loc">${escapeHTML(h.location)||'No location'}${h.zone?' • '+escapeHTML(h.zone):''}${h.time?' • '+escapeHTML(h.time):''}</div></div><div class="total-bubble"><b>${tot}</b><span>Bird${tot===1?'':'s'}</span></div></div>
     <div class="tags">${tags||'<span class="tag">No birds recorded</span>'}</div>
     <div class="avatars">${av}</div>
     ${h.notes?`<p style="margin:0;font-size:13.5px;color:var(--muted)">${escapeHTML(h.notes)}</p>`:''}
@@ -385,10 +395,20 @@ async function loadHunt(){
       photos: (row.photo_urls && row.photo_urls.length ? row.photo_urls : (row.photo_url ? [row.photo_url] : [])),
       is_public: row.is_public ?? true,
       owner_id: row.owner_id || null,
+      blind_id: null,
+      blind_name: null,
       hunters: (pRes.data||[]).map(p=>p.hunter_name),
       participantUserIds: (pRes.data||[]).map(p=>p.user_id).filter(Boolean),
       counts: Object.fromEntries((sRes.data||[]).map(s=>[s.species, s.count]))
     };
+    // Blind sharing for this hunt (RLS: only readable if the viewer is a
+    // member of that blind, or admin — so the name never leaks).
+    const hbRes = await supabaseClient.from('hunt_blinds').select('blind_id').eq('hunt_id', id).maybeSingle();
+    if (!hbRes.error && hbRes.data){
+      hunt.blind_id = hbRes.data.blind_id;
+      const bRes = await supabaseClient.from('blinds').select('name').eq('id', hbRes.data.blind_id).maybeSingle();
+      if (!bRes.error && bRes.data) hunt.blind_name = bRes.data.name;
+    }
     document.title = fmtDate(hunt.date) + ' • Louisiana Harvest Tracker';
     state = 'detail';
     render();
@@ -552,6 +572,8 @@ function startEdit(){
   hunters = [...hunt.hunters]; renderHunters();
   SPECIES.forEach(s=>counts[s.id]=hunt.counts[s.id]||0); renderSpeciesGrid();
   document.getElementById('publicCheck').checked = !!hunt.is_public;
+  document.getElementById('blindSelect').value = hunt.blind_id || '';
+  updateVisibilitySummary();
   photoItems = (hunt.photos||[]).map(url=>({kind:'url', url}));
   clearPhotoInputs();
   renderPhotoThumbs();
@@ -601,6 +623,14 @@ document.getElementById('editForm').addEventListener('submit', async e=>{
       is_public: document.getElementById('publicCheck').checked
     }).eq('id', hunt.id);
     if (uErr){ setStatus('Could not save changes: ' + uErr.message, true); return; }
+    // Blind sharing: replace the hunt's link with the picker's choice.
+    // Deleting first also unshares when the picker is set to "Not shared".
+    const blindId = document.getElementById('blindSelect').value;
+    await supabaseClient.from('hunt_blinds').delete().eq('hunt_id', hunt.id);
+    if (blindId){
+      const { error: bErr } = await supabaseClient.from('hunt_blinds').insert([{ hunt_id: hunt.id, blind_id: blindId }]);
+      if (bErr){ setStatus('Changes saved, but sharing it with the blind failed: ' + bErr.message, true); }
+    }
     await supabaseClient.from('hunt_participants').delete().eq('hunt_id', hunt.id);
     await supabaseClient.from('hunt_species').delete().eq('hunt_id', hunt.id);
     const { error: pErr } = await supabaseClient.from('hunt_participants').insert(
@@ -653,6 +683,7 @@ async function handleSession(session){
   if (currentUser){
     await ensureProfile();
     loadSpeciesTotals();
+    loadMyBlinds();
   }
   updateAuthUI();
   render();
@@ -704,6 +735,41 @@ document.getElementById('signOutBtn').addEventListener('click', async ()=>{
 });
 
 document.getElementById('entrySpeciesSort').addEventListener('change', e=>{ entrySortMode = e.target.value; renderSpeciesGrid(); });
+
+// ---- Blinds: the "Share with a blind" dropdown + live visibility summary ----
+// Same two independent switches as log.html. If migration 006 hasn't run
+// yet these tables don't exist; the queries just error and the dropdown
+// stays disabled, so editing still works.
+async function loadMyBlinds(){
+  if (!currentUser) return;
+  const { data: mem } = await supabaseClient.from('blind_members').select('blind_id').eq('user_id', currentUser.id);
+  if (!mem || !mem.length){ myBlinds = []; renderBlindSelect(); return; }
+  const { data: blinds } = await supabaseClient.from('blinds').select('id,name').in('id', mem.map(m=>m.blind_id)).order('name');
+  myBlinds = blinds || [];
+  renderBlindSelect();
+}
+function renderBlindSelect(){
+  const sel = document.getElementById('blindSelect');
+  sel.innerHTML = '<option value="">Not shared with a blind</option>' +
+    myBlinds.map(b=>`<option value="${escapeHTML(b.id)}">${escapeHTML(b.name)}</option>`).join('');
+  sel.disabled = !myBlinds.length;
+  document.getElementById('blindHint').style.display = myBlinds.length ? 'none' : 'block';
+  // If this hunt is already shared, pre-select its blind once the options exist.
+  if (hunt && hunt.blind_id) sel.value = hunt.blind_id;
+  updateVisibilitySummary();
+}
+function updateVisibilitySummary(){
+  const isPublic = document.getElementById('publicCheck').checked;
+  const blindId = document.getElementById('blindSelect').value;
+  const blind = myBlinds.find(b=>b.id===blindId);
+  const el = document.getElementById('visibilitySummary');
+  if (isPublic && blind) el.textContent = `Public AND shared with ${blind.name} — everyone can see it, and it counts for your crew's stats.`;
+  else if (isPublic) el.textContent = 'Public — everyone can see this hunt on the board.';
+  else if (blind) el.textContent = `Shared with ${blind.name} — only your crew can see it. It won't appear on the public board.`;
+  else el.textContent = 'Private — only you can see this hunt.';
+}
+document.getElementById('publicCheck').addEventListener('change', updateVisibilitySummary);
+document.getElementById('blindSelect').addEventListener('change', updateVisibilitySummary);
 renderSpeciesGrid(); renderHunters(); loadQuickAdd();
 initAuth();
 loadHunt();

@@ -88,6 +88,7 @@
   .card-head p{margin:4px 0 0;color:var(--muted);font-size:14px}
   .badge{font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:800;background:var(--chip);padding:6px 9px;border-radius:999px;white-space:nowrap}
   .private-pill{font-size:10px;letter-spacing:.08em;text-transform:uppercase;font-weight:800;background:var(--surface2);border:1px solid var(--line);color:var(--muted);padding:4px 7px;border-radius:999px;white-space:nowrap;vertical-align:middle}
+  .blind-pill{font-size:10px;letter-spacing:.08em;text-transform:uppercase;font-weight:800;background:var(--chip);border:1px solid var(--line);color:var(--green2);padding:4px 7px;border-radius:999px;white-space:nowrap;vertical-align:middle}
   .public-toggle{display:flex;gap:10px;align-items:flex-start;font-size:14px;font-weight:700;cursor:pointer;line-height:1.4}
   .public-toggle input{width:22px;height:22px;flex:none;margin-top:1px;accent-color:var(--green)}
   .form{padding:var(--s4);display:grid;gap:var(--s4)}
@@ -299,6 +300,7 @@
 
   <div class="toolbar" role="tablist" aria-label="Views">
     <button class="tab" id="logTab" onclick="location.href='log.html'">+ Log a Hunt</button>
+    <button class="tab" id="blindsTab" onclick="location.href='blinds.html'">Blinds</button>
     <button class="tab active" onclick="scrollToId('history')">Hunt History</button>
   </div>
 
@@ -457,10 +459,29 @@ async function loadHunts(){
       photos: (row.photo_urls && row.photo_urls.length ? row.photo_urls : (row.photo_url ? [row.photo_url] : [])),
       is_public: row.is_public ?? true,
       owner_id: row.owner_id || null,
+      blind_name: null,
       hunters: parts.filter(p=>p.hunt_id===row.id).map(p=>p.hunter_name),
       participantUserIds: parts.filter(p=>p.hunt_id===row.id).map(p=>p.user_id).filter(Boolean),
       counts: Object.fromEntries(specs.filter(s=>s.hunt_id===row.id).map(s=>[s.species, s.count]))
     }));
+    // Blind sharing: which of these hunts are shared to a blind the
+    // viewer can see. RLS only returns links/names for blinds they
+    // belong to (or admin), so a blind's name never leaks to
+    // non-members — a public Blind + Public hunt shows no pill to them.
+    // If migration 006 hasn't run yet these tables don't exist; the
+    // queries just error and the page carries on without pills.
+    if (ids.length){
+      const hbRes = await supabaseClient.from('hunt_blinds').select('hunt_id,blind_id').in('hunt_id', ids);
+      const links = hbRes.error ? [] : (hbRes.data || []);
+      if (links.length){
+        const blindIds = [...new Set(links.map(l=>l.blind_id))];
+        const bRes = await supabaseClient.from('blinds').select('id,name').in('id', blindIds);
+        const names = bRes.error ? {} : Object.fromEntries((bRes.data||[]).map(b=>[b.id, b.name]));
+        const byHunt = {};
+        links.forEach(l=>{ if (names[l.blind_id] && !byHunt[l.hunt_id]) byHunt[l.hunt_id] = names[l.blind_id]; });
+        allHunts.forEach(h=>{ if (byHunt[h.id]) h.blind_name = byHunt[h.id]; });
+      }
+    }
     renderAll();
   }catch(err){
     console.error('Load error:', err);
@@ -503,8 +524,9 @@ function renderAll(){
     list.innerHTML=historyHunts.map(h=>{
       const tot=totalOf(h.counts);
       const visBadge = h.is_public ? '' : ' <span class="private-pill">Private</span>';
+      const blindBadge = h.blind_name ? ` <span class="blind-pill">Blind · ${escapeHTML(h.blind_name)}</span>` : '';
       return `<a class="hunt-row" href="hunt.html?id=${encodeURIComponent(h.id)}">
-        <span class="hunt-row-main"><span class="hunt-row-date">${fmtDate(h.date)}${visBadge}</span><span class="hunt-row-loc">${escapeHTML(h.location)||'No location'}${h.zone?' • '+escapeHTML(h.zone):''}</span><span class="hunt-row-hunters">${escapeHTML(h.hunters.join(', '))||'No hunters'}</span></span>
+        <span class="hunt-row-main"><span class="hunt-row-date">${fmtDate(h.date)}${visBadge}${blindBadge}</span><span class="hunt-row-loc">${escapeHTML(h.location)||'No location'}${h.zone?' • '+escapeHTML(h.zone):''}</span><span class="hunt-row-hunters">${escapeHTML(h.hunters.join(', '))||'No hunters'}</span></span>
         <span class="hunt-row-total"><b>${tot}</b><span>bird${tot===1?'':'s'}</span></span>
       </a>`;
     }).join('');
@@ -589,6 +611,7 @@ function updateAuthUI(){
   // is hidden entirely (not just greyed out) — logging lives on log.html
   // and needs a sign-in. The auth bar stays visible so visitors can sign in.
   document.getElementById('logTab').style.display = signedIn ? '' : 'none';
+  document.getElementById('blindsTab').style.display = signedIn ? '' : 'none';
   // Signed out visitors get no export or season-book options — hunt
   // history is a read-only list of public hunts for them.
   document.getElementById('exportBar').style.display = signedIn ? '' : 'none';

@@ -15,6 +15,17 @@ hunts save to Supabase and load from the database on every visit.
 
 - `index.html` — the whole app. One static file, no build step. Supabase JS v2
   via CDN, same pattern as Mana Radar.
+- `log.html` — the Log a Hunt page (create-only); `hunt.html` — one hunt's
+  detail page + owner edit form; `signup.html` — account creation;
+  `blinds.html` — Blinds (hunting crews): create/join by code, crew page
+  with shared hunts, per-blind stats and leaderboard, member list.
+- `supabase/006_blinds.sql` — Blinds migration (run after 005): `blinds`,
+  `blind_members`, `hunt_blinds` tables, RLS (members-only reads, joins only
+  via the `join_blind(code)` SECURITY DEFINER function), a new hunts SELECT
+  policy so blind members can read shared hunts, and the same admin
+  exception for Ian. Each hunt has two independent visibility switches —
+  the `is_public` flag and a `hunt_blinds` link — so a hunt can be Private,
+  Blind-only, Public-only, or Blind + Public (default Private).
 - `supabase/001_schema.sql` — the database setup: `hunts`,
   `hunt_participants`, `hunt_species`, RLS (public read + public insert,
   append-only), the public `hunt-photos` storage bucket, and the seed of

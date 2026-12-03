@@ -288,6 +288,7 @@
 
     <div class="toolbar" role="tablist" aria-label="Views">
       <button class="tab active" id="logTab">+ Log a Hunt</button>
+      <button class="tab" id="blindsTab" onclick="location.href='blinds.html'">Blinds</button>
       <button class="tab" onclick="location.href='./'">Hunt History</button>
     </div>
     <section class="card page-enter" id="logCard">
@@ -350,6 +351,13 @@
           <div class="hint">Private hunts only appear in your own history. Public hunts appear on the board for everyone to see.</div>
         </div>
 
+        <div>
+          <label for="blindSelect">Share with a blind (optional)</label>
+          <select id="blindSelect"><option value="">Not shared with a blind</option></select>
+          <div class="hint" id="blindHint" style="display:none">You don't belong to any blinds yet — join or create one on the Blinds page first.</div>
+        </div>
+        <p class="hint" id="visibilitySummary" style="font-weight:700;color:var(--ink)">Private — only you can see this hunt.</p>
+
         <p class="status" id="saveStatus"></p>
         <button type="submit" class="btn btn-primary" id="saveBtn" style="width:100%;font-size:16px;padding:15px">Save Hunt to Log →</button>
         <button type="button" class="btn btn-ghost" id="resetBtn" style="width:100%">Clear counts</button>
@@ -390,6 +398,7 @@ let speciesTotals = {}; let entrySortMode = 'most';
 let saving = false;
 let currentUser = null;
 let currentDisplayName = null;
+let myBlinds = [];          // blinds the user belongs to, for the share dropdown
 let photoItems = [];        // {kind:'url',url} or {kind:'file',file,preview}
 
 function escapeHTML(str){
@@ -616,6 +625,14 @@ document.getElementById('huntForm').addEventListener('submit', async e=>{
     if (hErr){ setStatus('Could not save hunt: ' + hErr.message, true); return; }
     const huntId = huntRow.id;
 
+    // Blind sharing is a separate link row (migration 006). If it fails
+    // the hunt itself is still saved — say so rather than failing the save.
+    const blindId = document.getElementById('blindSelect').value;
+    if (blindId){
+      const { error: bErr } = await supabaseClient.from('hunt_blinds').insert([{ hunt_id: huntId, blind_id: blindId }]);
+      if (bErr){ setStatus('Hunt saved, but sharing it with the blind failed: ' + bErr.message, true); }
+    }
+
     const { error: pErr } = await supabaseClient
       .from('hunt_participants')
       .insert(hunters.map(name => ({
@@ -646,6 +663,40 @@ document.getElementById('huntForm').addEventListener('submit', async e=>{
 
 document.getElementById('entrySpeciesSort').addEventListener('change', e=>{ entrySortMode = e.target.value; renderSpeciesGrid(); });
 
+// ---- Blinds: the "Share with a blind" dropdown + live visibility summary ----
+// The public checkbox and the blind dropdown are independent switches:
+// both off = Private, either on, or both on (Blind + Public). If migration
+// 006 hasn't run yet these tables don't exist; the queries just error and
+// the dropdown stays disabled, so logging still works.
+async function loadMyBlinds(){
+  if (!currentUser) return;
+  const { data: mem } = await supabaseClient.from('blind_members').select('blind_id').eq('user_id', currentUser.id);
+  if (!mem || !mem.length){ myBlinds = []; renderBlindSelect(); return; }
+  const { data: blinds } = await supabaseClient.from('blinds').select('id,name').in('id', mem.map(m=>m.blind_id)).order('name');
+  myBlinds = blinds || [];
+  renderBlindSelect();
+}
+function renderBlindSelect(){
+  const sel = document.getElementById('blindSelect');
+  sel.innerHTML = '<option value="">Not shared with a blind</option>' +
+    myBlinds.map(b=>`<option value="${escapeHTML(b.id)}">${escapeHTML(b.name)}</option>`).join('');
+  sel.disabled = !myBlinds.length;
+  document.getElementById('blindHint').style.display = myBlinds.length ? 'none' : 'block';
+  updateVisibilitySummary();
+}
+function updateVisibilitySummary(){
+  const isPublic = document.getElementById('publicCheck').checked;
+  const blindId = document.getElementById('blindSelect').value;
+  const blind = myBlinds.find(b=>b.id===blindId);
+  const el = document.getElementById('visibilitySummary');
+  if (isPublic && blind) el.textContent = `Public AND shared with ${blind.name} — everyone can see it, and it counts for your crew's stats.`;
+  else if (isPublic) el.textContent = 'Public — everyone can see this hunt on the board.';
+  else if (blind) el.textContent = `Shared with ${blind.name} — only your crew can see it. It won't appear on the public board.`;
+  else el.textContent = 'Private — only you can see this hunt.';
+}
+document.getElementById('publicCheck').addEventListener('change', updateVisibilitySummary);
+document.getElementById('blindSelect').addEventListener('change', updateVisibilitySummary);
+
 // ---- Session: form only shows when signed in ----
 async function handleSession(session){
   currentUser = session?.user || null;
@@ -653,7 +704,9 @@ async function handleSession(session){
   document.getElementById('authBar').style.display = 'block';
   document.getElementById('huntForm').style.display = currentUser ? '' : 'none';
   document.getElementById('logTab').style.display = currentUser ? '' : 'none';
+  document.getElementById('blindsTab').style.display = currentUser ? '' : 'none';
   if (currentUser) loadSpeciesTotals();
+  if (currentUser) loadMyBlinds();
   document.getElementById('signedOutMsg').style.display = currentUser ? 'none' : 'block';
   document.getElementById('signedInLine').style.display = currentUser ? 'block' : 'none';
   if (currentUser){
