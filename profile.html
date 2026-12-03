@@ -67,6 +67,7 @@
   .hstat{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:12px 14px}
   .hstat b{font-size:26px;line-height:1;display:block;font-family:Georgia,serif}
   .hstat span{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#D8CCA8;font-weight:700}
+  .hero-note{margin:0 2px;font-size:12px;color:#D8CCA8;opacity:.85}
   /* LAYOUT */
   .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:var(--s4) 0}
   .tab{border:1px solid var(--line);background:var(--surface);padding:10px 16px;border-radius:999px;font-weight:700;cursor:pointer}
@@ -197,6 +198,7 @@
       <div class="hstat"><span>Avg / Hunt</span><b id="statAvg">0</b><small>birds per outing</small></div>
       <div class="hstat"><span>Top Species</span><b id="statTop" style="font-size:20px;line-height:1.1;padding-top:4px">—</b><small id="statTopSub">most harvested</small></div>
     </div>
+    <p class="hero-note">Season totals show public hunts only — private hunts aren't counted here.</p>
   </header>
 
   <div class="auth-bar" id="authBar" style="display:none">
@@ -314,7 +316,7 @@
         </section>
 
         <section class="card" id="seasonCard">
-          <div class="card-head"><div><h2>Your season so far — just you</h2><p>Your personal log only (the Season bar up top is the board total for all hunters). Shown only to you and, if you allow it above, your blinds.</p></div></div>
+          <div class="card-head"><div><h2>Your season so far — just you</h2><p>Your personal log only (the Season bar up top is the public board total). Shown only to you and, if you allow it above, your blinds.</p></div></div>
           <div class="stat-grid">
             <div class="stat-cell"><b id="seasonBirds">0</b><span>birds</span></div>
             <div class="stat-cell"><b id="seasonDays">0</b><span>hunt days</span></div>
@@ -428,10 +430,10 @@ function genCode(){
   return s.slice(0,4) + '-' + s.slice(4);
 }
 
-// Header stats (group-wide, current season) so this page matches the board.
+// Header stats (public hunts only, current season) so this page matches the board.
 async function loadHeaderStats(){
   const s = SEASONS[currentSeasonKey()];
-  const { data: hunts } = await supabaseClient.from('hunts').select('id,hunt_date');
+  const { data: hunts } = await supabaseClient.from('hunts').select('id,hunt_date').eq('is_public', true);
   if (!hunts) return;
   const inSeason = hunts.filter(h => h.hunt_date >= s.start && h.hunt_date <= s.end);
   let total = 0; const agg = {};
