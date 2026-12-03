@@ -139,6 +139,11 @@ create policy "Species of visible hunts readable" on hunt_species
 create or replace function join_blind(p_code text)
 returns table (blind_id uuid, blind_name text)
 language plpgsql security definer set search_path = public as $$
+-- The OUT parameters are named blind_id / blind_name, which collide with
+-- the blind_members columns in the ON CONFLICT target below; without this
+-- directive Postgres raises: column reference "blind_id" is ambiguous.
+-- (Found Dec 3, 2026 when Ian's first real join failed on that error.)
+#variable_conflict use_column
 declare
   b blinds%rowtype;
   clean_code text := regexp_replace(upper(trim(p_code)), '-', '', 'g');
