@@ -1,0 +1,768 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="canonical" href="https://harvest.applifyhq.com/profile" />
+<link rel="icon" href="data:," />
+<title>Profile — Louisiana Harvest Tracker</title>
+<script>
+  // Canonical host: pages.dev stays live as a Cloudflare fallback, but the
+  // app always presents as harvest.applifyhq.com. Redirect only when we
+  // actually arrived on a *.pages.dev host; applifyhq.com never redirects,
+  // so this cannot loop.
+  (function(){
+    if (typeof location !== 'undefined' && location.hostname.slice(-10) === '.pages.dev') {
+      location.replace('https://harvest.applifyhq.com' + location.pathname + location.search + location.hash);
+    }
+  })();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --bg:#F6F1E6; --bg2:#EDE6D6; --surface:#FFFEF9; --surface2:#F3EEDF;
+    --ink:#1C2B22; --muted:#6B7A6E; --line:#DDD3BB;
+    --green:#1E3D2E; --green2:#2A5A42; --moss:#5C7A4A;
+    --brass:#C07A1F; --brass2:#E8A33D; --orange:#D95D26;
+    --teal:#2A7A7A; --brown:#6B4A2F;
+    --chip:#EAF0E2; --danger:#B42318;
+    --shadow:0 10px 30px rgba(28,43,34,.10);
+    --radius:18px;
+    /* Spacing scale — every margin/padding/gap in the app uses one of these */
+    --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#101713; --bg2:#0D120F; --surface:#1A241E; --surface2:#222F27;
+      --ink:#EDE8D8; --muted:#9AA99E; --line:#2E3D33;
+      --green:#A8C3A0; --green2:#7FB08A; --chip:#243428;
+      --shadow:0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  /* Let grid children and form controls shrink below their intrinsic width — without this, the iOS date input's minimum width pushes the form card wider than a phone screen */
+  .grid>*,.form>*,.row2>*,.species-grid>*{min-width:0}
+  input,select,textarea{min-width:0}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:ui-sans-system,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;line-height:1.5;overflow-x:hidden}
+  a{color:var(--green2)}
+  button,input,select,textarea{font:inherit}
+  button,[role="button"]{min-height:44px}
+  button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 var(--s4) 48px;padding-left:max(var(--s4),env(safe-area-inset-left));padding-right:max(var(--s4),env(safe-area-inset-right))}
+  /* HERO */
+  .hero{position:relative;overflow:hidden;background:var(--green);color:#FFF8E6;margin:0 calc(-1 * var(--s4));padding:var(--s5) 20px 0;border-bottom:4px solid var(--brass)}
+  @media(prefers-color-scheme:dark){.hero{background:#16241C}}
+  .hero-top{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-start;position:relative;z-index:2}
+  .eyebrow{letter-spacing:.14em;text-transform:uppercase;font-size:11px;font-weight:800;color:var(--brass2)}
+  .hero h1{font-family:Georgia, 'Times New Roman', serif;font-size:clamp(34px,7vw,52px);line-height:.95;margin:8px 0 10px;font-weight:900;letter-spacing:-.02em}
+  .hero h1 span{color:var(--brass2)}
+  .hero p{max-width:560px;color:#E8DDC2;margin:0;font-size:16px;line-height:1.5}
+  .season-pill{display:flex;gap:8px;align-items:center;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);padding:4px 4px 4px 12px;border-radius:999px;backdrop-filter:blur(6px)}
+  .season-pill select{background:#FFF;color:#1C2B22;border:0;border-radius:999px;padding:10px 14px;font-weight:700}
+  .hero-art{margin:20px -20px 0;height:118px;position:relative}
+  .hero-art svg{width:100%;height:100%;display:block}
+  .hero-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:-8px;position:relative;z-index:2;padding-bottom:16px}
+  @media(max-width:700px){.hero-stats{grid-template-columns:1fr 1fr}}
+  .hstat{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:12px 14px}
+  .hstat b{font-size:26px;line-height:1;display:block;font-family:Georgia,serif}
+  .hstat span{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#D8CCA8;font-weight:700}
+  /* LAYOUT */
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:var(--s4) 0}
+  .tab{border:1px solid var(--line);background:var(--surface);padding:10px 16px;border-radius:999px;font-weight:700;cursor:pointer}
+  .tab.active{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .new-badge{font-size:10px;letter-spacing:.08em;font-weight:800;background:var(--brass);color:#fff;padding:3px 7px;border-radius:999px;margin-left:2px;vertical-align:middle}
+  @keyframes pageIn{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:translateX(0)}}
+  .page-enter{animation:pageIn .3s ease-out}
+  @media (prefers-reduced-motion:reduce){.page-enter{animation:none}}
+  .grid{display:grid;grid-template-columns:1.05fr .95fr;gap:var(--s4);align-items:start}
+  .col{display:grid;gap:var(--s4);align-content:start}
+  #colMain{grid-column:1}
+  #colSide{grid-column:2}
+  @media(max-width:860px){.grid{grid-template-columns:1fr}
+    #colMain,#colSide{grid-column:auto}}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
+  .card-head{padding:var(--s4) var(--s4) 0;display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+  .card-head h2{font-family:Georgia,serif;font-size:20px;margin:0;line-height:1.15}
+  .card-head p{margin:4px 0 0;color:var(--muted);font-size:14px}
+  .badge{font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:800;background:var(--chip);padding:6px 9px;border-radius:999px;white-space:nowrap}
+  .owner-badge{font-size:10px;letter-spacing:.08em;text-transform:uppercase;font-weight:800;background:var(--chip);padding:4px 8px;border-radius:999px;color:var(--green2)}
+  .danger-btn{color:var(--danger)}
+  .form{padding:var(--s4);display:grid;gap:var(--s4)}
+  label{font-size:13px;font-weight:800;letter-spacing:.02em;display:block;margin-bottom:6px}
+  .hint{font-size:12px;color:var(--muted);font-weight:400;margin-top:2px}
+  input[type="date"],input[type="text"],input[type="email"],select,textarea{width:100%;border:1px solid var(--line);background:var(--surface2);border-radius:12px;padding:12px 14px;color:var(--ink)}
+  input[readonly]{opacity:.65}
+  textarea{resize:vertical;min-height:72px}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:520px){.row2{grid-template-columns:1fr}}
+  .btn{border:0;border-radius:12px;padding:12px 16px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+  .btn-primary{background:var(--brass);color:white}
+  .btn-green{background:var(--green);color:#FFF8E6}
+  @media(prefers-color-scheme:dark){.btn-green{background:#2F5D43;color:white}}
+  .btn-ghost{background:var(--surface2);border:1px solid var(--line);color:var(--ink)}
+  .btn:disabled{opacity:.55;cursor:not-allowed}
+  .status{font-size:13px;color:var(--muted);text-align:center;min-height:18px;margin:0}
+  .status.error{color:var(--danger);font-weight:700}
+  .hunt-list{padding:var(--s3);display:grid;gap:var(--s3)}
+  .hunt-row{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;cursor:pointer;color:var(--ink);text-decoration:none}
+  .hunt-row:hover{border-color:var(--brass)}
+  .hunt-row-main{display:grid;gap:1px;min-width:0}
+  .hunt-row-date{font-weight:900;font-family:Georgia,serif;font-size:16px}
+  .hunt-row-loc,.hunt-row-hunters{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hunt-row-total{text-align:center;flex:none}
+  .hunt-row-total b{font-size:22px;line-height:1;display:block;font-family:Georgia,serif}
+  .hunt-row-total span{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:800}
+  .toast{position:fixed;left:50%;transform:translateX(-50%) translateY(20px);bottom:max(18px,env(safe-area-inset-bottom));background:#16241C;color:#FFF8E6;padding:13px 16px;border-radius:999px;font-weight:800;box-shadow:0 10px 30px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:.25s;z-index:50;max-width:92vw;text-align:center}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .confirm-overlay{position:fixed;inset:0;background:rgba(22,36,28,.5);z-index:70;display:none;align-items:center;justify-content:center;padding:20px}
+  .confirm-box{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px;max-width:420px;width:100%;box-shadow:0 18px 50px rgba(0,0,0,.3)}
+  .confirm-box p{margin:0 0 16px;font-weight:600;line-height:1.45}
+  footer{margin-top:var(--s5);padding-top:var(--s3);border-top:1px solid var(--line);color:var(--muted);font-size:13px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .auth-bar{margin:var(--s4) 0 0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:var(--s4)}
+  #signedInLine{font-size:14px;color:var(--muted)}
+  #signedOutMsg{font-size:14px;color:var(--muted)}
+  .linklike{background:none;border:0;padding:0;color:var(--green2);font-weight:700;cursor:pointer;text-decoration:underline;min-height:0}
+  /* PROFILE */
+  .identity{display:flex;gap:14px;align-items:center;padding:var(--s4)}
+  .avatar-circle{width:64px;height:64px;flex:none;border-radius:50%;background:var(--brass);color:#fff;display:grid;place-items:center;font-size:22px;font-weight:900;font-family:Georgia,serif}
+  .identity h2{font-family:Georgia,serif;font-size:24px;margin:0;line-height:1.1}
+  .identity p{margin:4px 0 0;color:var(--muted);font-size:14px}
+  .fav-chips{display:flex;flex-wrap:wrap;gap:8px}
+  .fav-chip{border:1px solid var(--line);background:var(--surface);padding:9px 14px;border-radius:999px;font-weight:700;font-size:14px;cursor:pointer;color:var(--ink)}
+  .fav-chip[aria-pressed="true"]{background:var(--green);color:#FFF8E6;border-color:var(--green)}
+  .toggle-row{display:flex;gap:10px;align-items:flex-start;cursor:pointer;line-height:1.4}
+  .toggle-row input{width:22px;height:22px;flex:none;margin-top:1px;accent-color:var(--green)}
+  .toggle-row b{font-size:14px}
+  .toggle-row .hint{margin-top:2px}
+  .preview-card{background:#16241C;color:#FFF8E6;border:1px solid #16241C}
+  .preview-card .card-head h2{color:#FFF8E6}
+  .preview-card .card-head p{color:#B9C4B2}
+  .preview-body{padding:var(--s4);display:grid;gap:10px}
+  .preview-kicker{font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:800;color:var(--brass2)}
+  .preview-name{font-family:Georgia,serif;font-size:24px;font-weight:900;line-height:1.1}
+  .preview-meta{color:#D8CCA8;font-size:14px}
+  .preview-bio{color:#E8DDC2;font-size:14px;margin:0}
+  .preview-pills{display:flex;flex-wrap:wrap;gap:8px}
+  .preview-pill{font-size:13px;font-weight:800;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);padding:7px 11px;border-radius:999px}
+  .preview-foot{font-size:12px;color:#9AA99E;margin:0}
+  .stat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:var(--s4)}
+  .stat-cell{text-align:center}
+  .stat-cell b{font-size:26px;line-height:1;display:block;font-family:Georgia,serif}
+  .stat-cell span{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:800}
+  .blind-group-label{font-size:12px;letter-spacing:.08em;text-transform:uppercase;font-weight:800;color:var(--muted);padding:var(--s3) var(--s3) 0}
+  .blind-row-actions{display:flex;gap:8px;flex-wrap:wrap;padding:0 var(--s3) var(--s3)}
+  .blind-row-actions .btn{padding:9px 12px;font-size:14px}
+  .code-line{font-size:14px;padding:0 var(--s3)}
+  .code-line b{letter-spacing:.08em;font-family:Georgia,serif}
+  @media(max-width:520px){
+    .hunt-row{padding:12px}
+    .stat-grid{grid-template-columns:1fr 1fr 1fr}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <!-- HERO -->
+  <header class="hero">
+    <div class="hero-top">
+      <div>
+        <div class="eyebrow">🦆 Eunice • Acadiana • Mississippi Flyway</div>
+        <h1>Louisiana<br><span>Harvest Tracker</span></h1>
+        <p>Log every hunt in under a minute — who was in the blind, where you hunted, and exactly how many of each duck you brought home.</p>
+      </div>
+      <div class="season-pill">
+        <span style="font-weight:800;font-size:13px">SEASON</span>
+        <select id="seasonSelect" aria-label="Season">
+          <option value="2026-27">2026–27</option><option value="2025-26">2025–26</option><option value="teal-2026">Teal Season 2026</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="hero-art" aria-hidden="true">
+      <svg viewBox="0 0 1200 140" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+        <path d="M0 95 Q200 75 400 90 T800 85 T1200 92 L1200 140 L0 140 Z" fill="#0F2318" opacity=".55"/>
+        <path d="M0 108 Q250 95 500 105 T1000 102 L1200 106 L1200 140 L0 140 Z" fill="#0A1A12"/>
+        <!-- reeds -->
+        <g stroke="#0A1A12" stroke-width="3" fill="none" opacity=".9"><path d="M40 140 Q45 80 35 55"/><path d="M70 140 Q75 85 85 60"/><path d="M1080 140 Q1075 80 1090 50"/><path d="M1120 140 Q1130 90 1115 65"/><path d="M180 140 Q185 95 175 75"/><path d="M1020 140 Q1015 95 1030 70"/></g>
+        <!-- ducks silhouette -->
+        <g fill="#0E1F16"><path d="M520 28 l14-6 6 6-8 2-4 6-3-6z"/><path d="M580 18 l16-7 7 7-9 2-5 7-3-7z"/><path d="M640 32 l13-5 5 5-7 2-4 5-2-5z"/><path d="M470 42 l11-4 4 4-6 2-3 4-2-4z"/></g>
+        <circle cx="960" cy="38" r="26" fill="#E8A33D" opacity=".9"/>
+      </svg>
+    </div>
+
+    <div class="hero-stats">
+      <div class="hstat"><span>Total Birds</span><b id="statTotal">0</b><small id="statTotalSub">this season</small></div>
+      <div class="hstat"><span>Hunts Logged</span><b id="statHunts">0</b><small>days in the blind</small></div>
+      <div class="hstat"><span>Avg / Hunt</span><b id="statAvg">0</b><small>birds per outing</small></div>
+      <div class="hstat"><span>Top Species</span><b id="statTop" style="font-size:20px;line-height:1.1;padding-top:4px">—</b><small id="statTopSub">most harvested</small></div>
+    </div>
+  </header>
+
+  <div class="auth-bar" id="authBar" style="display:none">
+    <div id="signedOutMsg" style="display:none">
+      <p style="margin:0 0 10px">Sign in to see your profile — your blinds, your season, and the name other hunters see.</p>
+      <a class="btn btn-green" href="./" style="text-decoration:none">Go to sign in</a>
+    </div>
+    <div id="signedInLine" style="display:none">Signed in as <b id="signedInName"></b> • <button type="button" class="linklike" id="signOutBtn">Sign out</button></div>
+  </div>
+
+  <div class="toolbar" role="tablist" aria-label="Views">
+    <button class="tab" id="logTab" onclick="location.href='log.html'">+ Log a Hunt</button>
+    <button class="tab" onclick="location.href='./'">Hunt History</button>
+    <button class="tab" id="blindsTab" onclick="location.href='blinds.html'">Blinds</button>
+    <button class="tab active" id="profileTab">Profile <span class="new-badge">NEW</span></button>
+  </div>
+
+  <div id="profileContent" style="display:none">
+    <div class="grid page-enter">
+      <div class="col" id="colMain">
+        <section class="card" id="identityCard">
+          <div class="identity">
+            <div class="avatar-circle" id="identityAvatar">IO</div>
+            <div style="min-width:0">
+              <h2 id="identityName">Hunter</h2>
+              <p id="identityMeta"></p>
+              <p style="margin:6px 0 0"><span class="badge" id="identitySince"></span> <span class="badge">Profile is optional</span></p>
+            </div>
+          </div>
+        </section>
+
+        <section class="card" id="editCard">
+          <div class="card-head"><div><h2>Edit profile</h2><p>Everything below is optional — fill in as much or as little as you like. Leave it all blank and the app works exactly as it does today. Your email is your sign-in and is never shown on your profile.</p></div></div>
+          <form class="form" id="profileForm">
+            <div>
+              <label for="displayName">Display name <span style="color:var(--muted);font-weight:400">Optional</span></label>
+              <input type="text" id="displayName" placeholder="e.g. Ian O." maxlength="60" autocomplete="off">
+              <div class="hint">Shown on the leaderboard, in your blinds, and on public hunts.</div>
+            </div>
+            <div>
+              <label for="accountEmail">Account email</label>
+              <input type="email" id="accountEmail" readonly>
+              <div class="hint">Sign-in only — not editable here, never public.</div>
+            </div>
+            <div class="row2">
+              <div>
+                <label for="hometown">Hometown <span style="color:var(--muted);font-weight:400">Optional</span></label>
+                <input type="text" id="hometown" placeholder="e.g. Eunice, LA" maxlength="80" autocomplete="off">
+              </div>
+              <div>
+                <label for="homeZone">Home zone <span style="color:var(--muted);font-weight:400">Optional</span></label>
+                <select id="homeZone">
+                  <option value="">Not set</option><option>West Zone</option><option>East Zone</option><option>Coastal Zone</option><option>Mississippi Flyway — other state</option>
+                </select>
+              </div>
+            </div>
+            <div class="row2">
+              <div>
+                <label for="yearsHunting">Years duck hunting <span style="color:var(--muted);font-weight:400">Optional</span></label>
+                <select id="yearsHunting">
+                  <option value="">Not set</option><option>First season</option><option>1–5 years</option><option>6–10 years</option><option>10+ years</option><option>20+ years</option>
+                </select>
+              </div>
+              <div>
+                <label for="homeBlind">Home blind / club <span style="color:var(--muted);font-weight:400">Optional</span></label>
+                <input type="text" id="homeBlind" placeholder="e.g. The Saturday blind off Hwy 13" maxlength="80" autocomplete="off">
+              </div>
+            </div>
+            <div>
+              <label>Favorite species <span style="color:var(--muted);font-weight:400">Optional · pick up to 3</span></label>
+              <div class="fav-chips" id="favChips"></div>
+            </div>
+            <div>
+              <label for="bioInput">About <span style="color:var(--muted);font-weight:400">Optional · <span id="bioCount">0/160</span></span></label>
+              <textarea id="bioInput" maxlength="160" placeholder="One or two lines — who you hunt with, where you like to go, your dog's name…"></textarea>
+            </div>
+            <div>
+              <label class="toggle-row"><input type="checkbox" id="showLeaderboard" checked> <span><b>Show me on the public leaderboard</b><span class="hint" style="display:block">Uses your display name. Turn off and you still appear inside your own blinds.</span></span></label>
+            </div>
+            <div>
+              <label class="toggle-row"><input type="checkbox" id="sharePrivateTotals"> <span><b>Let blind members see my private-season totals</b><span class="hint" style="display:block">Members of your blinds see your season-by-species totals, even for hunts you kept private.</span></span></label>
+            </div>
+            <p class="status" id="profileStatus"></p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="submit" class="btn btn-green" id="saveProfileBtn" style="flex:1">Save changes</button>
+              <button type="button" class="btn btn-ghost" id="resetProfileBtn">Reset</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="card" id="myBlindsCard">
+          <div class="card-head"><div><h2>My Blinds</h2><p>Crews you own or belong to — this same list lives on the Blinds tab.</p></div><span class="badge" id="blindsBadge">0 blinds</span></div>
+          <div id="blindsList"><p style="padding:12px;color:var(--muted)">Loading blinds…</p></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;padding:0 var(--s4) var(--s4)">
+            <a class="btn btn-primary" href="blinds.html" style="text-decoration:none">+ Create a blind</a>
+            <a class="btn btn-ghost" href="blinds.html" style="text-decoration:none">Join with a code</a>
+          </div>
+        </section>
+      </div>
+
+      <div class="col" id="colSide">
+        <section class="card preview-card" id="previewCard">
+          <div class="card-head"><div><h2>How others see you</h2><p>Preview · updates as you type.</p></div></div>
+          <div class="preview-body">
+            <div class="preview-name" id="previewName">Hunter</div>
+            <div class="preview-meta" id="previewMeta"></div>
+            <p class="preview-bio" id="previewBio" style="display:none"></p>
+            <div class="preview-pills">
+              <span class="preview-pill" id="previewFavs" style="display:none"></span>
+              <span class="preview-pill" id="previewBlinds">0 blinds</span>
+              <span class="preview-pill" id="previewBirds">Your season: 0 birds</span>
+            </div>
+            <p class="preview-foot">Only what you fill in appears here. Blank fields are simply left off — no “not set” labels for other hunters to see.</p>
+          </div>
+        </section>
+
+        <section class="card" id="seasonCard">
+          <div class="card-head"><div><h2>Your season so far — just you</h2><p>Your personal log only (the Season bar up top is the board total for all hunters). Shown only to you and, if you allow it above, your blinds.</p></div></div>
+          <div class="stat-grid">
+            <div class="stat-cell"><b id="seasonBirds">0</b><span>birds</span></div>
+            <div class="stat-cell"><b id="seasonDays">0</b><span>hunt days</span></div>
+            <div class="stat-cell"><b id="seasonTop" style="font-size:18px;line-height:1.2;padding-top:4px">—</b><span>top species</span></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <footer><span>Louisiana Harvest Tracker — live, hunts save to Supabase</span><span>Photos live in the hunt-photos bucket</span></footer>
+</div>
+<div class="toast" id="toast">Profile saved ✓</div>
+<div class="confirm-overlay" id="confirmOverlay">
+  <div class="confirm-box">
+    <p id="confirmMsg"></p>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button type="button" class="btn btn-ghost" id="confirmCancel">Cancel</button>
+      <button type="button" class="btn btn-primary" id="confirmOk">Confirm</button>
+    </div>
+  </div>
+</div>
+<script>
+// Profile page: edit your hunter profile, preview how others see you,
+// and see the blinds you own or belong to. Same Supabase config and
+// species list as the other pages. Every field is optional — the only
+// required value is display_name (the database column is NOT NULL), so a
+// blank name falls back to the silent account-name/email-prefix default
+// the other pages already use (ensureProfile).
+const SUPABASE_URL = "https://wmqvzljpaydydidnvvbe.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndtcXZ6bGpwYXlkeWRpZG52dmJlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3Mzc5OTksImV4cCI6MjExMTMxMzk5OX0.B8KptWycqMl8wIMJlLtStDoM1FRfketxkmm6mKzmcmU";
+
+const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const ADMIN_EMAIL = 'ianoliver2k@gmail.com';
+
+const SPECIES = [
+  {id:'mallard', name:'Mallard', code:'MALL', color:''},
+  {id:'wood', name:'Wood Duck', code:'WOOD', color:'alt'},
+  {id:'bwteal', name:'Blue-winged Teal', code:'BW Teal', color:'teal'},
+  {id:'gwteal', name:'Green-winged Teal', code:'GW Teal', color:'teal'},
+  {id:'gadwall', name:'Gadwall', code:'GAD', color:''},
+  {id:'wigeon', name:'American Wigeon', code:'WIG', color:''},
+  {id:'pintail', name:'Northern Pintail', code:'PIN', color:'alt'},
+  {id:'shoveler', name:'Northern Shoveler', code:'Spoonbill', color:'alt'},
+  {id:'mottled', name:'Mottled Duck', code:'MOTT', color:''},
+  {id:'scaup', name:'Scaup', code:'SCAUP', color:'teal'},
+  {id:'ringneck', name:'Ring-necked Duck', code:'RING', color:''},
+  {id:'other', name:'Other Duck', code:'OTHER', color:''},
+];
+
+// Favorite species: the nine chips from the approved mock-up (not all 12
+// species — wigeon, mottled and other are left out of the picker).
+const FAV_SPECIES = ['gwteal','bwteal','mallard','wood','pintail','gadwall','shoveler','ringneck','scaup'];
+
+// Season ranges (inclusive). Regular seasons run roughly Sep–Mar; teal is September.
+const SEASONS = {
+  '2026-27': {label:'2026–27', start:'2026-09-01', end:'2027-03-31'},
+  '2025-26': {label:'2025–26', start:'2025-09-01', end:'2026-03-31'},
+  'teal-2026': {label:'Teal Season 2026', start:'2026-09-01', end:'2026-09-30'},
+};
+
+let currentUser = null;
+let currentDisplayName = null;
+let profile = null;          // the signed-in user's profiles row (or null)
+let suggestedName = '';      // account name or email prefix, the fallback
+let myBlinds = [];           // {id, name, description, code, owner_id, role, memberCount, sharedHunts, sharedBirds}
+let selectedFavs = [];       // species ids, max 3
+let mySeasonTotal = 0;
+
+function escapeHTML(str){
+  return String(str ?? '').replace(/[&<>'"]/g, tag => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[tag] || tag));
+}
+function showToast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2600); }
+// In-page confirm dialog — same pattern as blinds.html (native confirm()
+// is auto-dismissed by automated browsers, so Delete / Regenerate
+// silently did nothing there). okLabel/cancelLabel let callers match
+// the mock-up's wording, e.g. 'Leave blind' / 'Stay'.
+function askConfirm(msg, okLabel, cancelLabel){
+  return new Promise(resolve=>{
+    const ov=document.getElementById('confirmOverlay');
+    document.getElementById('confirmMsg').textContent=msg;
+    document.getElementById('confirmOk').textContent = okLabel || 'Confirm';
+    document.getElementById('confirmCancel').textContent = cancelLabel || 'Cancel';
+    ov.style.display='flex';
+    const done=(v)=>{ ov.style.display='none'; resolve(v); };
+    document.getElementById('confirmOk').onclick=()=>done(true);
+    document.getElementById('confirmCancel').onclick=()=>done(false);
+    ov.onclick=(e)=>{ if(e.target===ov) done(false); };
+  });
+}
+function currentSeasonKey(){ return document.getElementById('seasonSelect').value; }
+function profileStatus(msg, isError){ const el=document.getElementById('profileStatus'); el.textContent=msg||''; el.classList.toggle('error', !!isError); }
+
+async function copyText(text, msg){
+  try{ await navigator.clipboard.writeText(text); showToast(msg || 'Copied ✓'); }
+  catch(e){
+    const ta = document.createElement('textarea');
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    try{ document.execCommand('copy'); showToast(msg || 'Copied ✓'); }
+    catch(e2){ showToast('Copy failed — long-press the code to copy it'); }
+    ta.remove();
+  }
+}
+
+// Join code: 7 characters, uppercase letters + digits, skipping
+// look-alikes (no 0/O, no 1/I), shown as XXXX-XXX — e.g. DUCK-7Q2.
+function genCode(){
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let s = '';
+  for (let i=0;i<7;i++) s += alphabet[Math.floor(Math.random()*alphabet.length)];
+  return s.slice(0,4) + '-' + s.slice(4);
+}
+
+// Header stats (group-wide, current season) so this page matches the board.
+async function loadHeaderStats(){
+  const s = SEASONS[currentSeasonKey()];
+  const { data: hunts } = await supabaseClient.from('hunts').select('id,hunt_date');
+  if (!hunts) return;
+  const inSeason = hunts.filter(h => h.hunt_date >= s.start && h.hunt_date <= s.end);
+  let total = 0; const agg = {};
+  if (inSeason.length){
+    const { data: sp } = await supabaseClient.from('hunt_species').select('species,count').in('hunt_id', inSeason.map(h=>h.id));
+    (sp||[]).forEach(r=>{ total += r.count||0; agg[r.species]=(agg[r.species]||0)+(r.count||0); });
+  }
+  const top = Object.entries(agg).sort((a,b)=>b[1]-a[1])[0];
+  document.getElementById('statTotal').textContent = total;
+  document.getElementById('statHunts').textContent = inSeason.length;
+  document.getElementById('statAvg').textContent = inSeason.length ? (total/inSeason.length).toFixed(1) : '0';
+  const topName = top ? (SPECIES.find(x=>x.id===top[0])||{}).name : null;
+  document.getElementById('statTop').textContent = top && top[1] ? topName : '—';
+  document.getElementById('statTopSub').textContent = top && top[1] ? `${top[1]} birds this season` : 'most harvested';
+}
+
+document.getElementById('seasonSelect').addEventListener('change', ()=>{
+  loadHeaderStats();
+  if (currentUser){ loadMySeason(); loadMyBlinds(); }
+});
+
+// ---- Profile: load, fill, preview ----
+async function loadProfile(){
+  const meta = currentUser.user_metadata || {};
+  suggestedName = (meta.full_name || meta.name || '').trim() || currentUser.email.split('@')[0];
+  // select('*') on purpose: before migration 007 runs, the new columns
+  // simply aren't returned instead of erroring the whole query.
+  const { data, error } = await supabaseClient.from('profiles').select('*').eq('id', currentUser.id).maybeSingle();
+  if (error) console.error('Profile load error:', error);
+  if (!data){
+    // First visit: create the row with the silent fallback name, the same
+    // way the other pages do (ensureProfile).
+    const { error: upErr } = await supabaseClient.from('profiles').upsert({ id: currentUser.id, display_name: suggestedName });
+    if (upErr){ console.error('Profile create error:', upErr); profile = { id: currentUser.id, display_name: suggestedName }; }
+    else {
+      const r2 = await supabaseClient.from('profiles').select('*').eq('id', currentUser.id).maybeSingle();
+      profile = (r2.data) || { id: currentUser.id, display_name: suggestedName };
+    }
+  } else profile = data;
+  currentDisplayName = profile.display_name || suggestedName;
+  document.getElementById('signedInName').textContent = currentDisplayName;
+  fillForm();
+  updateIdentity();
+  updatePreview();
+}
+
+function fillForm(){
+  const p = profile || {};
+  document.getElementById('displayName').value = p.display_name || '';
+  document.getElementById('accountEmail').value = currentUser.email || '';
+  document.getElementById('hometown').value = p.hometown || '';
+  document.getElementById('homeZone').value = p.home_zone || '';
+  document.getElementById('yearsHunting').value = p.years_hunting || '';
+  document.getElementById('homeBlind').value = p.home_blind || '';
+  document.getElementById('bioInput').value = p.bio || '';
+  document.getElementById('bioCount').textContent = (p.bio || '').length + '/160';
+  // Privacy defaults follow the mock-up: leaderboard ON, private totals OFF.
+  document.getElementById('showLeaderboard').checked = p.show_on_leaderboard !== false;
+  document.getElementById('sharePrivateTotals').checked = p.share_private_totals === true;
+  selectedFavs = (p.favorite_species || []).filter(id => FAV_SPECIES.includes(id)).slice(0, 3);
+  renderFavChips();
+}
+
+function renderFavChips(){
+  const box = document.getElementById('favChips');
+  box.innerHTML = FAV_SPECIES.map(id=>{
+    const s = SPECIES.find(x=>x.id===id);
+    const on = selectedFavs.includes(id);
+    return `<button type="button" class="fav-chip" aria-pressed="${on}" onclick="toggleFav('${id}')">${escapeHTML(s.name)}</button>`;
+  }).join('');
+}
+
+function toggleFav(id){
+  const i = selectedFavs.indexOf(id);
+  if (i >= 0){ selectedFavs.splice(i, 1); }
+  else {
+    if (selectedFavs.length >= 3){ showToast('Pick up to 3 favorite species.'); return; }
+    selectedFavs.push(id);
+  }
+  renderFavChips();
+  updatePreview();
+}
+
+function currentFormValues(){
+  return {
+    name: document.getElementById('displayName').value.trim(),
+    hometown: document.getElementById('hometown').value.trim(),
+    zone: document.getElementById('homeZone').value,
+    years: document.getElementById('yearsHunting').value,
+    blind: document.getElementById('homeBlind').value.trim(),
+    bio: document.getElementById('bioInput').value.trim(),
+    favs: [...selectedFavs]
+  };
+}
+
+function initials(n){
+  return (n || '').split(' ').map(x=>x[0]).filter(Boolean).slice(0,2).join('').toUpperCase() || '?';
+}
+
+function updateIdentity(){
+  const v = currentFormValues();
+  const name = v.name || suggestedName || (currentUser ? currentUser.email.split('@')[0] : 'Hunter');
+  document.getElementById('identityAvatar').textContent = initials(name);
+  document.getElementById('identityName').textContent = name;
+  const meta = [v.hometown ? '📍 ' + v.hometown : '', v.zone ? '🦆 ' + v.zone : ''].filter(Boolean).join('  ');
+  document.getElementById('identityMeta').textContent = meta;
+  const since = profile && profile.created_at ? new Date(profile.created_at).toLocaleDateString('en-US', {month:'short', year:'numeric'}) : '';
+  document.getElementById('identitySince').textContent = since ? 'Member since ' + since : '';
+  document.getElementById('identitySince').style.display = since ? '' : 'none';
+}
+
+function updatePreview(){
+  const v = currentFormValues();
+  const name = v.name || suggestedName || (currentUser ? currentUser.email.split('@')[0] : 'Hunter');
+  document.getElementById('previewName').textContent = name;
+  // Only filled-in fields appear — blank ones are simply left off.
+  const meta = [v.hometown, v.zone, v.years ? v.years + ' hunting' : ''].filter(Boolean).join(' · ');
+  const metaEl = document.getElementById('previewMeta');
+  metaEl.textContent = meta;
+  metaEl.style.display = meta ? '' : 'none';
+  const bioEl = document.getElementById('previewBio');
+  bioEl.textContent = v.bio;
+  bioEl.style.display = v.bio ? '' : 'none';
+  const favNames = v.favs.map(id=>{ const s = SPECIES.find(x=>x.id===id); return s ? s.name : ''; }).filter(Boolean);
+  const favEl = document.getElementById('previewFavs');
+  favEl.textContent = favNames.length ? '★ ' + favNames.join(', ') : '';
+  favEl.style.display = favNames.length ? '' : 'none';
+  document.getElementById('previewBlinds').textContent = `${myBlinds.length} blind${myBlinds.length===1?'':'s'}`;
+  document.getElementById('previewBirds').textContent = `Your season: ${mySeasonTotal} bird${mySeasonTotal===1?'':'s'}`;
+  updateIdentity();
+}
+
+// Live preview: every keystroke and picker change re-renders it.
+['displayName','hometown','homeBlind','bioInput'].forEach(id=>{
+  document.getElementById(id).addEventListener('input', ()=>{
+    if (id === 'bioInput') document.getElementById('bioCount').textContent = document.getElementById('bioInput').value.length + '/160';
+    updatePreview();
+  });
+});
+['homeZone','yearsHunting'].forEach(id=>{
+  document.getElementById(id).addEventListener('change', updatePreview);
+});
+
+document.getElementById('profileForm').addEventListener('submit', async e=>{
+  e.preventDefault();
+  if (!currentUser){ profileStatus('Sign in first.', true); return; }
+  const v = currentFormValues();
+  // display_name is NOT NULL, so a blank name falls back to the silent
+  // account-name/email-prefix default instead of erroring.
+  const name = v.name || suggestedName || currentUser.email.split('@')[0];
+  const row = {
+    id: currentUser.id, display_name: name,
+    hometown: v.hometown || null, home_zone: v.zone || null,
+    years_hunting: v.years || null, home_blind: v.blind || null,
+    favorite_species: v.favs, bio: v.bio || null,
+    show_on_leaderboard: document.getElementById('showLeaderboard').checked,
+    share_private_totals: document.getElementById('sharePrivateTotals').checked
+  };
+  profileStatus('Saving…');
+  let { error } = await supabaseClient.from('profiles').upsert(row);
+  if (error && /column/i.test(error.message || '')){
+    // Migration 007 hasn't run yet — save the name at least, so the
+    // form never looks broken while the migration is pending.
+    const r2 = await supabaseClient.from('profiles').upsert({ id: currentUser.id, display_name: name });
+    if (!r2.error){
+      profileStatus('Name saved. The extra profile fields will save once the profile update (migration 007) runs.');
+      showToast('Name saved ✓');
+      profile = { ...(profile || {}), display_name: name };
+      currentDisplayName = name;
+      document.getElementById('signedInName').textContent = name;
+      updateIdentity();
+      return;
+    }
+    error = r2.error;
+  }
+  if (error){ profileStatus('Could not save: ' + error.message, true); return; }
+  profile = row;
+  currentDisplayName = name;
+  document.getElementById('signedInName').textContent = name;
+  profileStatus('');
+  showToast('Profile saved ✓');
+  updateIdentity();
+});
+
+document.getElementById('resetProfileBtn').addEventListener('click', ()=>{
+  fillForm();
+  updatePreview();
+  profileStatus('');
+});
+
+// ---- Your season so far (own hunts only, current season) ----
+async function loadMySeason(){
+  if (!currentUser) return;
+  const s = SEASONS[currentSeasonKey()];
+  const { data: hunts } = await supabaseClient.from('hunts').select('id,hunt_date').eq('owner_id', currentUser.id).gte('hunt_date', s.start).lte('hunt_date', s.end);
+  const rows = hunts || [];
+  const days = new Set(rows.map(h=>h.hunt_date)).size;
+  let total = 0, top = null;
+  if (rows.length){
+    const { data: sp } = await supabaseClient.from('hunt_species').select('species,count').in('hunt_id', rows.map(h=>h.id));
+    const agg = {};
+    (sp||[]).forEach(r=>{ total += r.count||0; agg[r.species]=(agg[r.species]||0)+(r.count||0); });
+    const best = Object.entries(agg).sort((a,b)=>b[1]-a[1])[0];
+    if (best && best[1]) top = { name:(SPECIES.find(x=>x.id===best[0])||{}).name, count:best[1] };
+  }
+  mySeasonTotal = total;
+  document.getElementById('seasonBirds').textContent = total;
+  document.getElementById('seasonDays').textContent = days;
+  document.getElementById('seasonTop').textContent = top ? `${top.name} (${top.count})` : '—';
+  document.getElementById('previewBirds').textContent = `Your season: ${total} bird${total===1?'':'s'}`;
+}
+
+// ---- My Blinds (same data as the Blinds tab, plus shared-hunt totals) ----
+async function loadMyBlinds(){
+  if (!currentUser) return;
+  const { data: mem } = await supabaseClient.from('blind_members').select('blind_id,role').eq('user_id', currentUser.id);
+  if (!mem || !mem.length){ myBlinds = []; renderMyBlinds(); return; }
+  const ids = mem.map(m=>m.blind_id);
+  const { data: blinds } = await supabaseClient.from('blinds').select('*').in('id', ids).order('name');
+  const byId = {};
+  (blinds||[]).forEach(b=>byId[b.id]=b);
+  const { data: allMembers } = await supabaseClient.from('blind_members').select('blind_id').in('blind_id', ids);
+  const counts = {};
+  (allMembers||[]).forEach(m=>{ counts[m.blind_id]=(counts[m.blind_id]||0)+1; });
+  myBlinds = mem.map(m=>({
+    ...(byId[m.blind_id] || {id:m.blind_id, name:'(unknown blind)', description:'', code:'', owner_id:null}),
+    role: m.role,
+    memberCount: counts[m.blind_id] || 1,
+    sharedHunts: 0, sharedBirds: 0
+  })).sort((a,b)=>(a.role === 'owner' ? 0 : 1) - (b.role === 'owner' ? 0 : 1) || a.name.localeCompare(b.name));
+  // Shared hunts + birds per blind, current season (same scope as the
+  // blind page). If migration 006 hasn't run these queries just error
+  // and the counts stay 0.
+  const s = SEASONS[currentSeasonKey()];
+  const { data: links } = await supabaseClient.from('hunt_blinds').select('hunt_id,blind_id').in('blind_id', ids);
+  const huntIds = [...new Set((links||[]).map(l=>l.hunt_id))];
+  if (huntIds.length){
+    const { data: h } = await supabaseClient.from('hunts').select('id,hunt_date').in('id', huntIds).gte('hunt_date', s.start).lte('hunt_date', s.end);
+    const inSeason = h || [];
+    const inSeasonIds = new Set(inSeason.map(x=>x.id));
+    const byBlind = {};
+    (links||[]).forEach(l=>{ if (inSeasonIds.has(l.hunt_id)){ (byBlind[l.blind_id]=byBlind[l.blind_id]||[]).push(l.hunt_id); } });
+    const { data: sp } = await supabaseClient.from('hunt_species').select('hunt_id,count').in('hunt_id', inSeason.map(x=>x.id));
+    const birdsByHunt = {};
+    (sp||[]).forEach(r=>{ birdsByHunt[r.hunt_id]=(birdsByHunt[r.hunt_id]||0)+(r.count||0); });
+    myBlinds.forEach(b=>{ const hs = byBlind[b.id] || []; b.sharedHunts = hs.length; b.sharedBirds = hs.reduce((a,id)=>a+(birdsByHunt[id]||0),0); });
+  }
+  renderMyBlinds();
+}
+
+function renderMyBlinds(){
+  const list = document.getElementById('blindsList');
+  document.getElementById('blindsBadge').textContent = `${myBlinds.length} blind${myBlinds.length===1?'':'s'}`;
+  document.getElementById('previewBlinds').textContent = `${myBlinds.length} blind${myBlinds.length===1?'':'s'}`;
+  if (!myBlinds.length){
+    list.innerHTML = '<p style="padding:12px;color:var(--muted)">You don\'t belong to any blinds yet — create one, or join one with a code from a friend.</p>';
+    return;
+  }
+  const owned = myBlinds.filter(b=>b.role==='owner');
+  const member = myBlinds.filter(b=>b.role!=='owner');
+  const row = (b)=>{
+    const isOwner = b.role === 'owner';
+    const meta = `👥 ${b.memberCount} member${b.memberCount===1?'':'s'} · 🦆 ${b.sharedHunts} hunt${b.sharedHunts===1?'':'s'} shared · ${b.sharedBirds} bird${b.sharedBirds===1?'':'s'}`;
+    return `<div class="hunt-list" style="padding-bottom:0">
+      <div class="hunt-row" style="cursor:default">
+        <span class="hunt-row-main"><span class="hunt-row-date">${escapeHTML(b.name)}${isOwner ? ' <span class="owner-badge">You own this</span>' : ' <span class="owner-badge">Member</span>'}</span><span class="hunt-row-loc">${escapeHTML(b.description)||'No description'}</span><span class="hunt-row-hunters">${meta}</span></span>
+      </div>
+    </div>
+    ${isOwner && b.code ? `<p class="code-line">Join code: <b>${escapeHTML(b.code)}</b> <button type="button" class="linklike" onclick="copyBlindCode('${b.id}')">Copy code</button></p>` : ''}
+    <div class="blind-row-actions">
+      <a class="btn btn-ghost" href="blinds.html" style="text-decoration:none">Open blind</a>
+      ${isOwner ? `<button type="button" class="btn btn-ghost" onclick="regenBlindCode('${b.id}')">Regenerate code</button>` : `<button type="button" class="btn btn-ghost" onclick="leaveBlind('${b.id}')">Leave blind</button>`}
+    </div>`;
+  };
+  list.innerHTML =
+    (owned.length ? `<div class="blind-group-label">Blinds you own</div>` + owned.map(row).join('') : '') +
+    (member.length ? `<div class="blind-group-label">Blinds you're a member of</div>` + member.map(row).join('') : '');
+}
+
+function copyBlindCode(id){
+  const b = myBlinds.find(x=>x.id===id);
+  if (b && b.code) copyText(b.code, 'Join code copied ✓');
+}
+
+async function regenBlindCode(id){
+  const b = myBlinds.find(x=>x.id===id);
+  if (!b) return;
+  if (!(await askConfirm('Generate a new join code? The old code stops working for new joiners — current members stay in.'))) return;
+  const code = genCode();
+  const { error } = await supabaseClient.from('blinds').update({ code }).eq('id', b.id);
+  if (error){ showToast('Could not regenerate the code: ' + error.message); return; }
+  b.code = code;
+  renderMyBlinds();
+  showToast('New join code: ' + code);
+}
+
+async function leaveBlind(id){
+  const b = myBlinds.find(x=>x.id===id);
+  if (!b) return;
+  if (!(await askConfirm(`Leave ${b.name}? You'll stop seeing this blind's hunts and stats, and its members will stop seeing yours. The owner can invite you back with the join code.`, 'Leave blind', 'Stay'))) return;
+  const { error } = await supabaseClient.from('blind_members').delete().eq('blind_id', b.id).eq('user_id', currentUser.id);
+  if (error){ showToast('Could not leave: ' + error.message); return; }
+  showToast(`Left ${b.name}`);
+  loadMyBlinds();
+}
+
+// ---- Session: content only shows when signed in ----
+async function handleSession(session){
+  currentUser = session?.user || null;
+  currentDisplayName = null;
+  document.getElementById('authBar').style.display = 'block';
+  document.getElementById('logTab').style.display = currentUser ? '' : 'none';
+  document.getElementById('blindsTab').style.display = currentUser ? '' : 'none';
+  document.getElementById('profileContent').style.display = currentUser ? 'block' : 'none';
+  document.getElementById('signedOutMsg').style.display = currentUser ? 'none' : 'block';
+  document.getElementById('signedInLine').style.display = currentUser ? 'block' : 'none';
+  if (currentUser){
+    document.getElementById('signedInName').textContent = currentUser.email;
+    await loadProfile();
+    loadMySeason();
+    loadMyBlinds();
+  }
+}
+
+document.getElementById('signOutBtn').addEventListener('click', async ()=>{
+  await supabaseClient.auth.signOut();
+});
+
+loadHeaderStats();
+supabaseClient.auth.getSession().then(({ data }) => handleSession(data.session));
+supabaseClient.auth.onAuthStateChange((_event, session) => handleSession(session));
+</script>
+</body>
+</html>

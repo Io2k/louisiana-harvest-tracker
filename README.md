@@ -19,6 +19,13 @@ hunts save to Supabase and load from the database on every visit.
   detail page + owner edit form; `signup.html` — account creation;
   `blinds.html` — Blinds (hunting crews): create/join by code, crew page
   with shared hunts, per-blind stats and leaderboard, member list.
+- `profile.html` — Profile page: optional hunter profile (display name,
+  hometown, home zone, years hunting, home blind/club, up to 3 favorite
+  species, a short bio, two privacy toggles), a live "How others see you"
+  preview, a My Blinds card (owned blinds show the join code + Copy /
+  Regenerate, member blinds show Leave), and personal season stats.
+  `supabase/007_profile_fields.sql` — the profile-fields migration (run
+  after 006): adds the profile columns; no new GRANTs needed.
 - `supabase/006_blinds.sql` — Blinds migration (run after 005): `blinds`,
   `blind_members`, `hunt_blinds` tables, RLS (members-only reads, joins only
   via the `join_blind(code)` SECURITY DEFINER function), a new hunts SELECT
@@ -63,6 +70,21 @@ hunts save to Supabase and load from the database on every visit.
   hunter chip. Owners can edit/delete their own hunts (Edit button opens
   the form prefilled; Delete asks first). Doug's seeded hunt has no owner,
   so it stays readable and uneditable.
+- **Profile:** every signed-in hunter gets a profile page — display name,
+  hometown, home zone, years hunting, home blind/club, up to 3 favorite
+  species, a short bio, all optional; a live "How others see you" preview;
+  a My Blinds card; personal season stats. Two privacy toggles, app-level
+  only (not RLS — the profiles table stays public-read): "Show me on the
+  public leaderboard" (on by default; opted-out hunters are left off the
+  public board) and "Let blind members see my private-season totals" (off
+  by default; stored now, no per-person totals view exists yet to gate).
+  A blank display name falls back to the account name / email prefix, the
+  same silent default the other pages use. Profile fields live in
+  `supabase/007_profile_fields.sql`.
+- **What's New:** a dismissible box directly under the hero on the main
+  page announces new features (first up: Blinds, with the four visibility
+  options). Dismissal is remembered per browser in localStorage under the
+  update id (`blinds-launch`), so a future update with a new id shows again.
 - **Export (v2):** "Export CSV" / "Export JSON" in the history card header,
   built entirely in the browser (Blob + temporary download link, no server).
   CSV is one row per hunt with species as columns; JSON is the full nested

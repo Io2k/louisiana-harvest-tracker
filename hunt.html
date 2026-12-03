@@ -156,6 +156,7 @@
   <header class="topbar">
     <a class="back" href="index.html#history">← Back to Hunt History</a>
     <div class="brand">🦆 Louisiana <span>Harvest Tracker</span></div>
+    <a class="back" href="profile.html" id="profileLink">Profile</a>
   </header>
 
   <!-- AUTH: sign in here to edit, if you own this hunt -->
@@ -716,6 +717,7 @@ function updateAuthUI(){
   const signedIn = !!currentUser;
   document.getElementById('authSignedOut').style.display = signedIn ? 'none' : 'block';
   document.getElementById('authSignedIn').style.display = signedIn ? 'flex' : 'none';
+  document.getElementById('profileLink').style.display = signedIn ? '' : 'none';
   document.getElementById('signedInName').textContent =
     currentDisplayName || (currentUser ? currentUser.email : '');
 }

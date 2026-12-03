@@ -173,6 +173,17 @@
   .bar-fill.teal{background:var(--teal)}
   .toast{position:fixed;left:50%;transform:translateX(-50%) translateY(20px);bottom:max(18px,env(safe-area-inset-bottom));background:#16241C;color:#FFF8E6;padding:13px 16px;border-radius:999px;font-weight:800;box-shadow:0 10px 30px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:.25s;z-index:50;max-width:92vw;text-align:center}
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .new-badge{font-size:10px;letter-spacing:.08em;font-weight:800;background:var(--brass);color:#fff;padding:3px 7px;border-radius:999px;margin-left:2px;vertical-align:middle}
+  /* WHAT'S NEW — one dismissible update at a time, directly under the hero */
+  .updates-box{margin:var(--s4) 0 0;background:var(--surface);border:1px solid var(--brass);border-radius:var(--radius);box-shadow:var(--shadow);padding:var(--s4)}
+  .updates-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+  .updates-kicker{font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:800;color:var(--brass)}
+  .updates-dismiss{background:none;border:0;color:var(--muted);font-size:18px;cursor:pointer;padding:4px 8px;min-height:0;line-height:1}
+  .updates-box h2{font-family:Georgia,serif;font-size:20px;margin:8px 0}
+  .updates-box p{margin:8px 0}
+  .updates-pills{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+  .updates-pill{font-size:13px;font-weight:800;background:var(--chip);border:1px solid var(--line);padding:8px 12px;border-radius:999px}
+  .updates-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
   footer{margin-top:var(--s5);padding-top:var(--s3);border-top:1px solid var(--line);color:var(--muted);font-size:13px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
   /* AUTH */
   .auth-bar{margin:var(--s4) 0 0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:var(--s4)}
@@ -277,6 +288,24 @@
     </div>
   </header>
 
+  <!-- WHAT'S NEW -->
+  <section class="updates-box" id="updatesBox" aria-label="What's new" style="display:none">
+    <div class="updates-head"><span class="updates-kicker">What's New · Dec 3, 2026</span><button type="button" class="updates-dismiss" id="updatesDismiss" aria-label="Dismiss this update">✕</button></div>
+    <h2>Blinds are here — your crew, your hunts, private by default</h2>
+    <p>A Blind is a private group for the hunters you actually hunt with. Create one, share its short join code in your group chat, and everyone in the blind can follow each other's hunts, birds, and season stats — without making anything public. When you log a hunt you now pick who sees it:</p>
+    <div class="updates-pills">
+      <span class="updates-pill">Private — only you</span>
+      <span class="updates-pill">Blind — your crew only</span>
+      <span class="updates-pill">Blind + Public — crew and the board</span>
+      <span class="updates-pill">Public — everyone</span>
+    </div>
+    <p>Existing hunts stay private unless you change them. Find it under the new Blinds tab.</p>
+    <div class="updates-actions">
+      <a class="btn btn-green" href="blinds.html" style="text-decoration:none">Go to My Blinds</a>
+      <button type="button" class="btn btn-ghost" id="updatesGotIt">Got it</button>
+    </div>
+  </section>
+
   <!-- AUTH -->
   <div class="auth-bar" id="authBar">
     <div id="authSignedOut">
@@ -302,6 +331,7 @@
     <button class="tab" id="logTab" onclick="location.href='log.html'">+ Log a Hunt</button>
     <button class="tab" id="blindsTab" onclick="location.href='blinds.html'">Blinds</button>
     <button class="tab active" onclick="scrollToId('history')">Hunt History</button>
+    <button class="tab" id="profileTab" onclick="location.href='profile.html'">Profile <span class="new-badge">NEW</span></button>
   </div>
 
   <div class="grid page-enter">
@@ -405,6 +435,8 @@ let allHunts = [];   // every hunt from the database, newest first
 let currentUser = null;      // Supabase Auth user, or null when signed out
 let currentDisplayName = null;
 let profilesById = {};       // user id -> display name
+let nameToUserId = {};       // lowercase hunter name -> user id (linked participants only)
+let hiddenLeaders = new Set(); // user ids who turned off "Show me on the public leaderboard"
 
 function escapeHTML(str){
   return String(str ?? '').replace(/[&<>'"]/g, tag => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[tag] || tag));
@@ -428,6 +460,22 @@ document.getElementById('seasonSelect').addEventListener('change',()=>{
   if(document.body.classList.contains('view-cover')) renderCover();
 });
 
+// ---- What's New: one dismissible update at a time, starting with Blinds.
+// Dismissal is remembered per browser in localStorage, keyed by the
+// update id — a future update ships with a new id and shows again.
+const UPDATES_ID = 'blinds-launch';
+function showUpdatesBox(){
+  try{ if (localStorage.getItem('updates-dismissed-' + UPDATES_ID)) return; }catch(e){}
+  document.getElementById('updatesBox').style.display = 'block';
+}
+function dismissUpdates(){
+  try{ localStorage.setItem('updates-dismissed-' + UPDATES_ID, '1'); }catch(e){}
+  document.getElementById('updatesBox').style.display = 'none';
+}
+document.getElementById('updatesDismiss').addEventListener('click', dismissUpdates);
+document.getElementById('updatesGotIt').addEventListener('click', dismissUpdates);
+showUpdatesBox();
+
 // ---- Load from Supabase ----
 async function loadHunts(){
   try{
@@ -449,6 +497,19 @@ async function loadHunts(){
     // Display names for "Logged by" (profiles are public read)
     const profRes = await supabaseClient.from('profiles').select('id,display_name');
     profilesById = profRes.error ? {} : Object.fromEntries((profRes.data||[]).map(p=>[p.id, p.display_name]));
+    // Hunter names linked to accounts (participants carry user_id only
+    // when the logger typed their own display name) — needed to honor
+    // "Show me on the public leaderboard" below.
+    nameToUserId = {};
+    parts.forEach(p=>{ if (p.user_id && p.hunter_name) nameToUserId[p.hunter_name.toLowerCase()] = p.user_id; });
+    // Privacy: who opted out of the public leaderboard (migration 007).
+    // Separate query so a missing column (before 007 runs) can't break
+    // display names — on any error, everyone stays shown.
+    hiddenLeaders = new Set();
+    try{
+      const tRes = await supabaseClient.from('profiles').select('id,show_on_leaderboard');
+      if (!tRes.error) (tRes.data||[]).forEach(p=>{ if (p.show_on_leaderboard === false) hiddenLeaders.add(p.id); });
+    }catch(e){}
     allHunts = (h||[]).map(row => ({
       id: row.id,
       date: row.hunt_date,
@@ -536,7 +597,16 @@ function renderAll(){
   const sorted=SPECIES.map(s=>({s,v:myAgg[s.id]||0})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
   document.getElementById('speciesBars').innerHTML= sorted.length? sorted.map(({s,v})=>`<div class="bar-row"><span style="font-weight:700">${s.name}</span><div class="bar-track"><div class="bar-fill ${s.color}" style="width:${Math.round(v/max*100)}%"></div></div><b>${v}</b></div>`).join('') : '<p style="color:var(--muted)">No birds yet.</p>';
   // Leaderboard by days hunted
-  const days={}; historyHunts.forEach(h=>h.hunters.forEach(n=>days[n]=(days[n]||0)+1));
+  const days={}; historyHunts.forEach(h=>h.hunters.forEach(n=>{
+    // Public board only (signed out): honor "Show me on the public
+    // leaderboard" — an opted-out hunter, matched through their linked
+    // account, is left off. Signed in, the board is personal ("days
+    // hunted with you"), so everyone in your own hunts still shows.
+    // Free-text names with no linked account can't be attributed, so
+    // they always show.
+    if (!currentUser && hiddenLeaders.has(nameToUserId[(n||'').toLowerCase()])) return;
+    days[n]=(days[n]||0)+1;
+  }));
   const leaders=Object.entries(days).sort((a,b)=>b[1]-a[1]);
   const lmax=Math.max(1,...leaders.map(x=>x[1]));
   document.getElementById('leaderboard').innerHTML= leaders.length? leaders.map(([n,v])=>`<div class="bar-row"><span style="font-weight:700">${escapeHTML(n)}</span><div class="bar-track"><div class="bar-fill alt" style="width:${Math.round(v/lmax*100)}%"></div></div><b>${v}d</b></div>`).join('') : '<p style="color:var(--muted)">No hunters yet.</p>';
@@ -612,6 +682,7 @@ function updateAuthUI(){
   // and needs a sign-in. The auth bar stays visible so visitors can sign in.
   document.getElementById('logTab').style.display = signedIn ? '' : 'none';
   document.getElementById('blindsTab').style.display = signedIn ? '' : 'none';
+  document.getElementById('profileTab').style.display = signedIn ? '' : 'none';
   // Signed out visitors get no export or season-book options — hunt
   // history is a read-only list of public hunts for them.
   document.getElementById('exportBar').style.display = signedIn ? '' : 'none';

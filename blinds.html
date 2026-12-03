@@ -71,6 +71,7 @@
   .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:var(--s4) 0}
   .tab{border:1px solid var(--line);background:var(--surface);padding:10px 16px;border-radius:999px;font-weight:700;cursor:pointer}
   .tab.active{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .new-badge{font-size:10px;letter-spacing:.08em;font-weight:800;background:var(--brass);color:#fff;padding:3px 7px;border-radius:999px;margin-left:2px;vertical-align:middle}
   @keyframes pageIn{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:translateX(0)}}
   .page-enter{animation:pageIn .3s ease-out}
   @media (prefers-reduced-motion:reduce){.page-enter{animation:none}}
@@ -302,6 +303,7 @@
       <button class="tab" id="logTab" onclick="location.href='log.html'">+ Log a Hunt</button>
       <button class="tab" onclick="location.href='./'">Hunt History</button>
       <button class="tab active">Blinds</button>
+      <button class="tab" id="profileTab" onclick="location.href='profile.html'">Profile <span class="new-badge">NEW</span></button>
     </div>
     <div id="blindsContent" style="display:none">
       <div class="grid page-enter">
@@ -736,6 +738,7 @@ async function handleSession(session){
   currentDisplayName = null;
   document.getElementById('authBar').style.display = 'block';
   document.getElementById('logTab').style.display = currentUser ? '' : 'none';
+  document.getElementById('profileTab').style.display = currentUser ? '' : 'none';
   document.getElementById('blindsContent').style.display = currentUser ? 'block' : 'none';
   document.getElementById('signedOutMsg').style.display = currentUser ? 'none' : 'block';
   document.getElementById('signedInLine').style.display = currentUser ? 'block' : 'none';
