@@ -1086,6 +1086,7 @@ async function initWeather(){
   let pref = 'on';
   try{ pref = localStorage.getItem(WX_KEY) || 'on'; }catch(e){}
   if(pref === 'off'){ sec.style.display=''; wxShow(false); return; }
+  sec.style.display=''; // Show the section right away; panels stay hidden until the forecast arrives.
   const loc = await wxLocate();
   if(!loc){ wxDenied = true; sec.style.display=''; wxShow(false); return; }
   try{ await wxLoadFor(loc.lat, loc.lon); }
