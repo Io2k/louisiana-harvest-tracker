@@ -85,6 +85,17 @@ hunts save to Supabase and load from the database on every visit.
   page announces new features (first up: Blinds, with the four visibility
   options). Dismissal is remembered per browser in localStorage under the
   update id (`blinds-launch`), so a future update with a new id shows again.
+- **Weather:** a section directly under the hero shows Today and Tomorrow
+  forecasts (low → high, sunrise + shooting light, precip chance, wind,
+  a blind call, and a rain/fog/sun effect per side) for the visitor's own
+  location, fetched live from Open-Meteo (free, no key, no backend). A
+  "Display Weather" switch sits beside the heading, on by default; the
+  site asks the browser for location on load. If the hunter says no, no
+  weather is shown at all and the switch flips off; flipping it back on
+  asks for location again (a browser that remembers the denial auto-denies,
+  and a hint explains how to allow Location in Safari settings). If the
+  forecast fetch itself fails, the whole section hides. Choice is
+  remembered per browser in localStorage (`weather-display`).
 - **Export (v2):** "Export CSV" / "Export JSON" in the history card header,
   built entirely in the browser (Blob + temporary download link, no server).
   CSV is one row per hunt with species as columns; JSON is the full nested
