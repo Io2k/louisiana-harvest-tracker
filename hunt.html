@@ -19,6 +19,7 @@
   })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <style>
   :root{
     --bg:#F6F1E6; --bg2:#EDE6D6; --surface:#FFFEF9; --surface2:#F3EEDF;
@@ -152,6 +153,20 @@
   @media(max-width:520px){
     .auth-row .btn{flex:1 1 0}
   }
+  /* Share card modal */
+  .share-overlay{position:fixed;inset:0;background:rgba(16,23,19,.62);display:none;align-items:flex-end;justify-content:center;z-index:60;padding:0}
+  .share-overlay.open{display:flex}
+  @media(min-width:640px){.share-overlay{align-items:center;padding:20px}}
+  .share-sheet{background:var(--surface);color:var(--ink);width:100%;max-width:480px;max-height:92dvh;overflow:auto;border-radius:20px 20px 0 0;padding:var(--s4);display:grid;gap:var(--s3)}
+  @media(min-width:640px){.share-sheet{border-radius:20px}}
+  .share-sheet h2{font-family:Georgia,serif;font-size:20px;margin:0}
+  .share-sheet .share-sub{margin:0;color:var(--muted);font-size:13.5px;line-height:1.45}
+  .share-preview{width:100%;border-radius:14px;border:1px solid var(--line);display:block;background:var(--surface2)}
+  .share-toggles{display:grid;gap:8px}
+  .share-toggles label{display:flex;gap:10px;align-items:center;font-size:14.5px;font-weight:700;cursor:pointer;margin:0}
+  .share-toggles input{width:22px;height:22px;flex:none;accent-color:var(--green)}
+  .share-btns{display:grid;gap:8px}
+  .share-btns .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 </style>
 </head>
 <body>
@@ -262,6 +277,28 @@
   <footer><span>Louisiana Harvest Tracker — live, hunts save to Supabase</span></footer>
 </div>
 
+<!-- SHARE CARD MODAL -->
+<div class="share-overlay" id="shareOverlay" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
+  <div class="share-sheet">
+    <h2 id="shareTitle">Share hunt card</h2>
+    <p class="share-sub">A picture of this hunt you can post or text. Location is off by default — your spot stays yours unless you turn it on.</p>
+    <img class="share-preview" id="sharePreview" alt="Preview of your hunt summary card">
+    <div class="share-toggles">
+      <label><input type="checkbox" id="shareLoc"> Include location</label>
+      <label><input type="checkbox" id="shareNames" checked> Include hunter names</label>
+      <label id="sharePhotoRow"><input type="checkbox" id="sharePhoto" checked> Include hunt photo</label>
+    </div>
+    <div class="share-btns">
+      <button type="button" class="btn btn-primary" id="shareGoBtn" style="width:100%;font-size:16px;padding:15px">Share…</button>
+      <div class="row">
+        <button type="button" class="btn btn-ghost" id="shareDownloadBtn">Download image</button>
+        <button type="button" class="btn btn-ghost" id="shareCaptionBtn">Copy caption</button>
+      </div>
+      <button type="button" class="btn btn-ghost" id="shareCloseBtn" style="width:100%">Close</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -367,7 +404,7 @@ function detailHTML(h){
     <div class="tags">${tags||'<span class="tag">No birds recorded</span>'}</div>
     <div class="avatars">${av}</div>
     ${h.notes?`<p style="margin:0;font-size:13.5px;color:var(--muted)">${escapeHTML(h.notes)}</p>`:''}
-    <div class="hunt-foot"><span>${h.hunters.length} hunter${h.hunters.length===1?'':'s'}${perHunter?' • '+perHunter:''}${loggedBy?' • '+loggedBy:''}</span>${isOwner() ? `<span class="hunt-actions"><button type="button" onclick="startEdit()">Edit</button><button type="button" class="danger" onclick="deleteHunt()">Delete</button></span>` : ''}</div>
+    <div class="hunt-foot"><span>${h.hunters.length} hunter${h.hunters.length===1?'':'s'}${perHunter?' • '+perHunter:''}${loggedBy?' • '+loggedBy:''}</span>${isOwner() ? `<span class="hunt-actions"><button type="button" onclick="openShareCard()">📤 Share card</button><button type="button" onclick="startEdit()">Edit</button><button type="button" class="danger" onclick="deleteHunt()">Delete</button></span>` : ''}</div>
   </div>`;
 }
 
@@ -789,6 +826,263 @@ function updateVisibilitySummary(){
 }
 document.getElementById('publicCheck').addEventListener('change', updateVisibilitySummary);
 document.getElementById('blindSelect').addEventListener('change', updateVisibilitySummary);
+// ---- Shareable hunt summary card ----
+// Draws a branded image of this hunt on a canvas so the hunter can post or
+// text it — every shared card carries the app name, URL, and a QR code.
+// Location is opt-in (private by default); hunter names and the first photo
+// are on unless unchecked. Native share sheet where available
+// (iOS/Android), download + copy-caption fallbacks elsewhere.
+const shareState = { blob:null, url:null, rendering:false, photoImg:null, photoTried:false };
+
+function shareCaption(){
+  const tot = totalOf(hunt.counts);
+  const top = SPECIES.filter(s=>(hunt.counts[s.id]||0)>0)
+    .sort((a,b)=>hunt.counts[b.id]-hunt.counts[a.id])
+    .slice(0,3)
+    .map(s=>`${hunt.counts[s.id]}× ${s.name}`)
+    .join(', ');
+  return `🦆 ${tot} bird${tot===1?'':'s'}${top?' — '+top:''}. Logged with the Louisiana Harvest Tracker — free to use, private by default: https://harvest.applifyhq.com`;
+}
+
+function openShareCard(){
+  if (!hunt) return;
+  document.getElementById('shareLoc').checked = false; // spot stays private unless chosen, every time
+  document.getElementById('sharePhotoRow').style.display = (hunt.photos && hunt.photos.length) ? '' : 'none';
+  document.getElementById('shareOverlay').classList.add('open');
+  renderShareCard();
+}
+function closeShareCard(){ document.getElementById('shareOverlay').classList.remove('open'); }
+function setShareBusy(busy){
+  ['shareGoBtn','shareDownloadBtn','shareCaptionBtn'].forEach(id=>{ document.getElementById(id).disabled = busy; });
+  document.getElementById('shareGoBtn').textContent = busy ? 'Making card…' : 'Share…';
+}
+
+function loadCardImage(src){
+  return new Promise(resolve=>{
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = ()=>resolve(img);
+    img.onerror = ()=>resolve(null);
+    img.src = src;
+  });
+}
+
+async function renderShareCard(){
+  if (!hunt || shareState.rendering) return;
+  shareState.rendering = true; setShareBusy(true);
+  try{
+    const wantPhoto = document.getElementById('sharePhoto').checked && hunt.photos && hunt.photos.length;
+    let img = null;
+    if (wantPhoto){
+      if (!shareState.photoTried){ shareState.photoImg = await loadCardImage(hunt.photos[0]); shareState.photoTried = true; }
+      img = shareState.photoImg;
+    }
+    let blob = await drawShareCard(img);
+    if (!blob && img){ // photo blocked the canvas (CORS) — retry without it
+      blob = await drawShareCard(null);
+      if (blob) showToast('Photo could not be included — card made without it.');
+    }
+    if (!blob){ showToast('Could not make the card on this device.'); return; }
+    if (shareState.url) URL.revokeObjectURL(shareState.url);
+    shareState.blob = blob;
+    shareState.url = URL.createObjectURL(blob);
+    document.getElementById('sharePreview').src = shareState.url;
+  } finally { shareState.rendering = false; setShareBusy(false); }
+}
+
+function drawShareCard(photoImg){
+  return new Promise(resolve=>{
+    try{
+      const includeLoc = document.getElementById('shareLoc').checked;
+      const includeNames = document.getElementById('shareNames').checked;
+      const W = 1080, PAD = 72, CW = W - PAD*2;
+      const tot = totalOf(hunt.counts);
+      const rows = SPECIES.filter(s=>(hunt.counts[s.id]||0)>0)
+        .sort((a,b)=> (hunt.counts[b.id]-hunt.counts[a.id]) || (SPECIES.indexOf(a)-SPECIES.indexOf(b)));
+      const subline = [includeLoc ? hunt.location : null, hunt.zone, hunt.time].filter(Boolean).join(' • ');
+      const namesLine = includeNames && hunt.hunters.length ? hunt.hunters.join(', ') : '';
+
+      // Measure first so the card is exactly as tall as its content.
+      const probe = document.createElement('canvas').getContext('2d');
+      const wrap = (text, font, maxW)=>{
+        probe.font = font;
+        const words = text.split(' '); const lines = []; let line = '';
+        for (const w of words){
+          const test = line ? line + ' ' + w : w;
+          if (probe.measureText(test).width > maxW && line){ lines.push(line); line = w; } else line = test;
+        }
+        if (line) lines.push(line);
+        return lines;
+      };
+      const nameLines = namesLine ? wrap(namesLine, '32px Helvetica, Arial, sans-serif', CW).slice(0,3) : [];
+
+      let photoH = photoImg ? 400 : 0;
+      let rowH = 58;
+      const headerH = 148, dateH = 196, footerH = 216;
+      const namesH = nameLines.length ? nameLines.length*44 + 28 : 0;
+      let H = headerH + (photoH ? photoH + 36 : 0) + dateH + Math.max(rows.length,1)*rowH + namesH + footerH;
+      if (H > 1680 && photoH){ photoH = Math.max(240, photoH - (H - 1680)); H = headerH + photoH + 36 + dateH + Math.max(rows.length,1)*rowH + namesH + footerH; }
+      if (H > 1680){ rowH = Math.max(44, rowH - Math.ceil((H - 1680) / Math.max(rows.length,1))); H = headerH + (photoH ? photoH + 36 : 0) + dateH + Math.max(rows.length,1)*rowH + namesH + footerH; }
+      H = Math.max(1200, Math.min(1680, H));
+
+      const canvas = document.createElement('canvas');
+      canvas.width = W; canvas.height = H;
+      const ctx = canvas.getContext('2d');
+      const GREEN = '#1E3D2E', BRASS = '#C07A1F', INK = '#1C2B22', MUTED = '#6B7A6E', LINE = '#DDD3BB', CREAM = '#FFF8E6';
+      const rr = (x,y,w,h,r)=>{ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); };
+
+      ctx.fillStyle = '#F6F1E6'; ctx.fillRect(0,0,W,H);
+      ctx.fillStyle = GREEN; ctx.fillRect(0,0,W,14);
+
+      // Header
+      let y = 64;
+      ctx.fillStyle = GREEN;
+      ctx.font = '700 46px Georgia, serif';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillText('🦆 Louisiana Harvest Tracker', PAD, y + 46);
+      ctx.fillStyle = BRASS;
+      rr(PAD, y + 72, 140, 8, 4); ctx.fill();
+      y += headerH;
+
+      // Photo (cover crop, rounded corners)
+      if (photoImg){
+        ctx.save();
+        rr(PAD, y, CW, photoH, 24); ctx.clip();
+        const scale = Math.max(CW / photoImg.naturalWidth, photoH / photoImg.naturalHeight);
+        const dw = photoImg.naturalWidth * scale, dh = photoImg.naturalHeight * scale;
+        ctx.drawImage(photoImg, PAD + (CW - dw)/2, y + (photoH - dh)/2, dw, dh);
+        ctx.restore();
+        y += photoH + 36;
+      }
+
+      // Date + total bubble (mirrors the hunt page)
+      const bubbleW = 200, bubbleH = 158;
+      ctx.fillStyle = GREEN;
+      rr(W - PAD - bubbleW, y, bubbleW, bubbleH, 24); ctx.fill();
+      ctx.fillStyle = CREAM;
+      ctx.textAlign = 'center';
+      ctx.font = '700 76px Georgia, serif';
+      ctx.fillText(String(tot), W - PAD - bubbleW/2, y + 88);
+      ctx.font = '700 25px Helvetica, Arial, sans-serif';
+      ctx.fillText(tot === 1 ? 'B I R D' : 'B I R D S', W - PAD - bubbleW/2, y + 130);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = INK;
+      ctx.font = '700 58px Georgia, serif';
+      ctx.fillText(fmtDate(hunt.date), PAD, y + 62, CW - bubbleW - 36);
+      if (subline){
+        ctx.fillStyle = MUTED;
+        ctx.font = '32px Helvetica, Arial, sans-serif';
+        const sub = wrap(subline, ctx.font, CW - bubbleW - 36).slice(0,2);
+        sub.forEach((ln,i)=>ctx.fillText(ln, PAD, y + 118 + i*42));
+      }
+      y += dateH;
+
+      // Species rows with dotted leaders
+      ctx.font = '36px Helvetica, Arial, sans-serif';
+      if (!rows.length){
+        ctx.fillStyle = MUTED;
+        ctx.fillText('No birds recorded', PAD, y + 40);
+        y += rowH;
+      } else {
+        for (const s of rows){
+          const name = s.name, count = String(hunt.counts[s.id]);
+          ctx.fillStyle = INK;
+          ctx.font = '36px Helvetica, Arial, sans-serif';
+          ctx.fillText(name, PAD, y + rowH - 16);
+          const nameW = ctx.measureText(name).width;
+          ctx.font = '700 42px Georgia, serif';
+          const countW = ctx.measureText(count).width;
+          ctx.fillStyle = BRASS;
+          ctx.fillText(count, W - PAD - countW, y + rowH - 14);
+          ctx.fillStyle = LINE;
+          const dotY = y + rowH - 22;
+          for (let x = PAD + nameW + 22; x < W - PAD - countW - 22; x += 18){
+            ctx.beginPath(); ctx.arc(x, dotY, 3, 0, Math.PI*2); ctx.fill();
+          }
+          y += rowH;
+        }
+      }
+
+      // Hunter names
+      if (nameLines.length){
+        y += 28;
+        ctx.fillStyle = MUTED;
+        ctx.font = '32px Helvetica, Arial, sans-serif';
+        nameLines.forEach((ln,i)=>ctx.fillText(ln, PAD, y + 34 + i*44));
+        y += nameLines.length*44;
+      }
+
+      // Footer pinned to the bottom: brand line + QR
+      const fy = H - footerH + 44;
+      ctx.strokeStyle = LINE; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(PAD, fy - 36); ctx.lineTo(W - PAD, fy - 36); ctx.stroke();
+      const qrSize = 164, qrX = W - PAD - qrSize, qrY = H - PAD - qrSize + 14;
+      const textW = qrX - PAD - 40;
+      const fit = (text, weight, size, family)=>{
+        let s = size;
+        ctx.font = `${weight} ${s}px ${family}`;
+        while (ctx.measureText(text).width > textW && s > 22){ s -= 2; ctx.font = `${weight} ${s}px ${family}`; }
+        return ctx.font;
+      };
+      ctx.fillStyle = GREEN;
+      ctx.font = fit('Logged with Louisiana Harvest Tracker', '700', 36, 'Georgia, serif');
+      ctx.fillText('Logged with Louisiana Harvest Tracker', PAD, fy + 28);
+      ctx.fillStyle = MUTED;
+      ctx.font = fit('Free to use • Private by default', '400', 31, 'Helvetica, Arial, sans-serif');
+      ctx.fillText('Free to use • Private by default', PAD, fy + 78);
+      ctx.fillStyle = BRASS;
+      ctx.font = fit('harvest.applifyhq.com', '700', 38, 'Helvetica, Arial, sans-serif');
+      ctx.fillText('harvest.applifyhq.com', PAD, fy + 134);
+      // QR code to the app (lib loaded from CDN; card still works without it)
+      try{
+        const qr = qrcode(0, 'M');
+        qr.addData('https://harvest.applifyhq.com');
+        qr.make();
+        const n = qr.getModuleCount(), cell = qrSize / n;
+        ctx.fillStyle = '#FFFFFF';
+        rr(qrX - 14, qrY - 14, qrSize + 28, qrSize + 28, 16); ctx.fill();
+        ctx.fillStyle = INK;
+        for (let r = 0; r < n; r++) for (let c = 0; c < n; c++)
+          if (qr.isDark(r, c)) ctx.fillRect(qrX + c*cell, qrY + r*cell, Math.ceil(cell), Math.ceil(cell));
+      }catch(e){ /* no QR — the URL is printed right beside it */ }
+
+      canvas.toBlob(blob=>resolve(blob || null), 'image/png');
+    }catch(e){ resolve(null); }
+  });
+}
+
+async function shareCardNow(){
+  if (!shareState.blob) return;
+  const file = new File([shareState.blob], 'harvest-hunt-card.png', { type:'image/png' });
+  if (navigator.canShare && navigator.canShare({ files:[file] })){
+    try{ await navigator.share({ files:[file], title:'Louisiana Harvest Tracker', text:shareCaption() }); }
+    catch(e){ if (!e || e.name !== 'AbortError') downloadCard(); }
+  } else {
+    downloadCard();
+  }
+}
+function downloadCard(){
+  if (!shareState.url) return;
+  const a = document.createElement('a');
+  a.href = shareState.url;
+  a.download = 'harvest-hunt-card.png';
+  document.body.appendChild(a); a.click(); a.remove();
+  showToast('Card image downloaded');
+}
+async function copyCaption(){
+  try{ await navigator.clipboard.writeText(shareCaption()); showToast('Caption copied'); }
+  catch(e){ showToast('Copy is not available here'); }
+}
+document.getElementById('shareGoBtn').addEventListener('click', shareCardNow);
+document.getElementById('shareDownloadBtn').addEventListener('click', downloadCard);
+document.getElementById('shareCaptionBtn').addEventListener('click', copyCaption);
+document.getElementById('shareCloseBtn').addEventListener('click', closeShareCard);
+document.getElementById('shareOverlay').addEventListener('click', e=>{ if (e.target.id === 'shareOverlay') closeShareCard(); });
+document.addEventListener('keydown', e=>{ if (e.key === 'Escape') closeShareCard(); });
+['shareLoc','shareNames','sharePhoto'].forEach(id=>{
+  document.getElementById(id).addEventListener('change', renderShareCard);
+});
+
 renderSpeciesGrid(); renderHunters(); loadQuickAdd();
 initAuth();
 loadHunt();
