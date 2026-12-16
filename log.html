@@ -126,6 +126,9 @@
   .count.zero{color:var(--muted);opacity:.55}
   .limit-bar{height:10px;background:var(--surface2);border-radius:999px;overflow:hidden;border:1px solid var(--line)}
   .limit-fill{height:100%;background:linear-gradient(90deg,var(--moss),var(--brass));transition:width .25s}
+  .species-warn{margin-top:8px;padding:10px 12px;border:1px solid var(--orange);border-radius:12px;background:rgba(217,93,38,.12);font-size:13px;font-weight:700;line-height:1.4}
+  .sp.over{border-color:var(--danger);box-shadow:0 0 0 1px var(--danger)}
+  .sp.over .count{color:var(--danger)}
   .limit-row{display:flex;justify-content:space-between;font-size:13px;font-weight:700}
   /* Photo */
   .photo-pick{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
@@ -335,6 +338,7 @@
           <p style="margin:2px 0 8px;color:var(--muted);font-size:12px">Species sub-limits within the 6: max 4 mallards (2 hens), 3 wood ducks, 3 pintails (1 hen), 2 canvasbacks, 2 redheads, 1 black duck, 2 scaup, 1 mottled duck.</p>
           <div class="limit-bar" style="margin-top:8px"><div class="limit-fill" id="limitFill" style="width:0%"></div></div>
           <div class="hint" id="limitHint">Add hunters to see the group limit.</div>
+          <div class="species-warn" id="speciesWarn" role="alert" style="display:none"></div>
         </div>
 
         <div>
@@ -433,7 +437,7 @@ function setToday(){
 function renderSpeciesGrid(){
   const grid=document.getElementById('speciesGrid');
   grid.innerHTML=speciesOrder().map(s=>`
-    <div class="sp">
+    <div class="sp" id="sp-${s.id}">
       <div class="sp-top"><div><div class="sp-name">${s.name}</div><div class="sp-code">${s.code}</div></div></div>
       <div class="stepper">
         <button type="button" aria-label="Decrease ${s.name}" onclick="changeCount('${s.id}',-1)">−</button>
@@ -489,6 +493,18 @@ function updateLimit(){
   const pct= limit? Math.min(100, Math.round(total/limit*100)) : 0;
   document.getElementById('limitFill').style.width=pct+'%';
   document.getElementById('limitHint').textContent = !hunters.length ? 'Add hunters to see the group limit.' : total>limit ? '⚠️ Over the group daily limit — double-check counts by hunter.' : total===limit && limit>0 ? 'Right at the group limit — nice shooting.' : `${limit-total} birds under the group limit. Per-hunter species limits still apply.`;
+  // Species sub-limit warning (per hunter, scaled by party size). Warning only — saving is never blocked.
+  const SUBLIMITS = { mallard:4, wood:3, pintail:3, scaup:2, mottled:1 };
+  const party = Math.max(1, hunters.length);
+  const overs = SPECIES.filter(s => SUBLIMITS[s.id] && (counts[s.id]||0) > SUBLIMITS[s.id]*party);
+  SPECIES.forEach(s=>{ const card=document.getElementById('sp-'+s.id); if(card) card.classList.toggle('over', overs.includes(s)); });
+  const warn=document.getElementById('speciesWarn');
+  if(warn){
+    if(overs.length){
+      warn.style.display='block';
+      warn.textContent = '⚠️ Over the species limit: ' + overs.map(s=>`${s.name} ${counts[s.id]} (max ${SUBLIMITS[s.id]}/hunter${party>1?` × ${party} hunters = ${SUBLIMITS[s.id]*party}`:''})`).join('; ') + '. Double-check the counts — you can still save.';
+    } else warn.style.display='none';
+  }
 }
 function renderHunters(){
   const box=document.getElementById('hunterChips');

@@ -122,6 +122,14 @@
   .card-head{padding:var(--s4) var(--s4) 0;display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
   .card-head h2{font-family:Georgia,serif;font-size:20px;margin:0;line-height:1.15}
   .card-head p{margin:4px 0 0;color:var(--muted);font-size:14px}
+  .season-toggle{width:100%;display:flex;justify-content:space-between;align-items:center;gap:12px;background:none;border:0;padding:14px var(--s4);cursor:pointer;text-align:left;font:inherit;color:inherit}
+  .season-title{font-family:Georgia,serif;font-size:17px;font-weight:700;line-height:1.2}
+  .season-meta{color:var(--muted);font-size:13px;font-weight:700;white-space:nowrap}
+  .season-chev{display:inline-block;transition:transform .2s}
+  .season-toggle[aria-expanded="true"] .season-chev{transform:rotate(180deg)}
+  .season-body{padding:0 var(--s4) 14px}
+  .season-body p{margin:4px 0}
+  .season-src{color:var(--muted);font-size:12px}
   .badge{font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:800;background:var(--chip);padding:6px 9px;border-radius:999px;white-space:nowrap}
   .private-pill{font-size:10px;letter-spacing:.08em;text-transform:uppercase;font-weight:800;background:var(--surface2);border:1px solid var(--line);color:var(--muted);padding:4px 7px;border-radius:999px;white-space:nowrap;vertical-align:middle}
   .blind-pill{font-size:10px;letter-spacing:.08em;text-transform:uppercase;font-weight:800;background:var(--chip);border:1px solid var(--line);color:var(--green2);padding:4px 7px;border-radius:999px;white-space:nowrap;vertical-align:middle}
@@ -326,11 +334,16 @@
   </header>
 
   <!-- SEASON INFO -->
-  <section class="card" aria-label="Season dates and limits" style="margin-top:16px">
-    <div class="card-head"><div><h2>Second split — opens Sat, Dec 19, 2026</h2><p>2026–27 Louisiana duck season (LDWF)</p></div></div>
-    <p style="margin:4px 0"><b>West Zone:</b> Dec 19, 2026 – Jan 24, 2027 &nbsp;•&nbsp; <b>East Zone:</b> Dec 19, 2026 – Jan 31, 2027</p>
-    <p style="margin:4px 0"><b>Daily bag: 6 ducks</b>, including no more than 4 mallards (max 2 hens), 3 wood ducks, 3 pintails (max 1 hen), 2 canvasbacks, 2 redheads, 1 black duck, 2 scaup, and 1 mottled duck. Possession limit: 3× daily bag.</p>
-    <p style="margin:4px 0;color:var(--muted);font-size:13px">Source: Louisiana Department of Wildlife and Fisheries. Always confirm current regulations before you hunt.</p>
+  <section class="card" id="seasonCard" aria-label="Season dates and limits" style="margin-top:16px">
+    <button type="button" class="season-toggle" id="seasonToggle" aria-expanded="false" aria-controls="seasonBody">
+      <span class="season-title" id="seasonTitle">🦆 Second split opens Sat, Dec 19</span>
+      <span class="season-meta">Dates &amp; limits <span class="season-chev" aria-hidden="true">▾</span></span>
+    </button>
+    <div class="season-body" id="seasonBody" hidden>
+      <p><b>West Zone</b> Dec 19 – Jan 24 &nbsp;•&nbsp; <b>East Zone</b> Dec 19 – Jan 31</p>
+      <p><b>Daily bag: 6 ducks</b> — max 4 mallards (2 hens), 3 wood ducks, 3 pintails (1 hen), 2 canvasbacks, 2 redheads, 1 black duck, 2 scaup, 1 mottled. Possession: 3× daily bag.</p>
+      <p class="season-src">2026–27 Louisiana season · Source: LDWF. Confirm current regulations before you hunt.</p>
+    </div>
   </section>
 
   <!-- WEATHER -->
@@ -553,6 +566,25 @@ function dismissUpdates(){
 }
 document.getElementById('updatesDismiss').addEventListener('click', dismissUpdates);
 document.getElementById('updatesGotIt').addEventListener('click', dismissUpdates);
+
+// Season card: collapsible, title tracks the split dates, hides after the season ends.
+(function(){
+  const card=document.getElementById('seasonCard'), toggle=document.getElementById('seasonToggle'),
+        body=document.getElementById('seasonBody'), title=document.getElementById('seasonTitle');
+  if(!card||!toggle||!body) return;
+  const today=new Date(); today.setHours(0,0,0,0);
+  const opens=new Date(2026,11,19), westEnds=new Date(2027,0,24), eastEnds=new Date(2027,0,31);
+  if(today>eastEnds){ card.style.display='none'; return; }
+  title.textContent = today<opens ? '🦆 Second split opens Sat, Dec 19'
+    : today<=westEnds ? '🦆 Second split is open — West ends Jan 24 · East Jan 31'
+    : '🦆 East Zone only — season ends Jan 31';
+  let open=false;
+  try{ open=localStorage.getItem('seasonCardOpen')==='1'; }catch(e){}
+  const apply=()=>{ body.hidden=!open; toggle.setAttribute('aria-expanded', String(open)); };
+  apply();
+  toggle.addEventListener('click',()=>{ open=!open; apply();
+    try{ localStorage.setItem('seasonCardOpen', open?'1':'0'); }catch(e){} });
+})();
 showUpdatesBox();
 
 // ---- Load from Supabase ----
