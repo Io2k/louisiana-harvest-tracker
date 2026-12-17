@@ -455,6 +455,7 @@ async function loadHunt(){
     document.title = fmtDate(hunt.date) + ' • Louisiana Harvest Tracker';
     state = 'detail';
     render();
+    maybeAutoShare();
   }catch(err){
     console.error('Load error:', err);
     state = 'error'; render();
@@ -742,6 +743,7 @@ async function handleSession(session){
   }
   updateAuthUI();
   render();
+  maybeAutoShare();
 }
 
 async function ensureProfile(){
@@ -852,6 +854,17 @@ function openShareCard(){
   renderShareCard();
 }
 function closeShareCard(){ document.getElementById('shareOverlay').classList.remove('open'); }
+// Deep link from the history list's share button (hunt.html?id=…&share=1):
+// open the card as soon as the hunt and the sign-in are both known, once.
+let autoShareDone = false;
+function maybeAutoShare(){
+  if (autoShareDone) return;
+  if (new URLSearchParams(window.location.search).get('share') !== '1') return;
+  if (state !== 'detail' || !hunt || !isOwner()) return;
+  autoShareDone = true;
+  history.replaceState(null, '', window.location.pathname + '?id=' + encodeURIComponent(hunt.id));
+  openShareCard();
+}
 function setShareBusy(busy){
   ['shareGoBtn','shareDownloadBtn','shareCaptionBtn'].forEach(id=>{ document.getElementById(id).disabled = busy; });
   document.getElementById('shareGoBtn').textContent = busy ? 'Making card…' : 'Share…';

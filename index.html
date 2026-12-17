@@ -199,8 +199,11 @@
   .tag b{color:var(--brass)}
   .hunt-foot{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:0;padding-top:12px;border-top:1px dashed var(--line);font-size:13px;color:var(--muted)}
   /* Hunt history: compact list + detail view */
-  .hunt-row{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;cursor:pointer;color:var(--ink);text-decoration:none}
+  .hunt-row{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;color:var(--ink)}
   .hunt-row:hover{border-color:var(--brass)}
+  .hunt-row-link{display:flex;justify-content:space-between;align-items:center;gap:12px;flex:1;min-width:0;color:inherit;text-decoration:none;cursor:pointer}
+  .hunt-row-share{flex:none;width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface2);font-size:18px;cursor:pointer;display:grid;place-items:center;padding:0}
+  .hunt-row-share:hover{border-color:var(--brass)}
   .hunt-row-main{display:grid;gap:1px;min-width:0}
   .hunt-row-date{font-weight:900;font-family:Georgia,serif;font-size:16px}
   .hunt-row-loc,.hunt-row-hunters{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -700,10 +703,15 @@ function renderAll(){
       const tot=totalOf(h.counts);
       const visBadge = h.is_public ? '' : ' <span class="private-pill">Private</span>';
       const blindBadge = h.blind_name ? ` <span class="blind-pill">Blind · ${escapeHTML(h.blind_name)}</span>` : '';
-      return `<a class="hunt-row" href="hunt.html?id=${encodeURIComponent(h.id)}">
+      const shareBtn = (currentUser && h.owner_id === currentUser.id)
+        ? `<button type="button" class="hunt-row-share" aria-label="Share hunt card" title="Share hunt card" onclick="location.href='hunt.html?id=${encodeURIComponent(h.id)}&share=1'">📤</button>`
+        : '';
+      return `<div class="hunt-row">
+        <a class="hunt-row-link" href="hunt.html?id=${encodeURIComponent(h.id)}">
         <span class="hunt-row-main"><span class="hunt-row-date">${fmtDate(h.date)}${visBadge}${blindBadge}</span><span class="hunt-row-loc">${escapeHTML(h.location)||'No location'}${h.zone?' • '+escapeHTML(h.zone):''}</span><span class="hunt-row-hunters">${escapeHTML(h.hunters.join(', '))||'No hunters'}</span></span>
         <span class="hunt-row-total"><b>${tot}</b><span>bird${tot===1?'':'s'}</span></span>
-      </a>`;
+        </a>${shareBtn}
+      </div>`;
     }).join('');
   }
   // Species bars
