@@ -133,7 +133,7 @@
   .tag b{color:var(--brass)}
   .hunt-foot{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:0;padding-top:12px;border-top:1px dashed var(--line);font-size:13px;color:var(--muted)}
   .hunt-actions{display:flex;gap:8px}
-  .hunt-actions button{border:1px solid var(--line);background:var(--surface2);border-radius:8px;padding:8px 12px;cursor:pointer;font-weight:700;font-size:13px;min-height:40px}
+  .hunt-actions button{border:1px solid var(--line);background:var(--surface2);border-radius:8px;padding:8px 12px;cursor:pointer;font-weight:700;font-size:13px;min-height:40px;display:inline-flex;align-items:center;gap:6px;color:var(--ink)}
   .hunt-actions button.danger{color:var(--danger)}
   .empty{padding:var(--s6) 20px;text-align:center}
   .empty h2{font-family:Georgia,serif;margin:0 0 6px}
@@ -404,7 +404,7 @@ function detailHTML(h){
     <div class="tags">${tags||'<span class="tag">No birds recorded</span>'}</div>
     <div class="avatars">${av}</div>
     ${h.notes?`<p style="margin:0;font-size:13.5px;color:var(--muted)">${escapeHTML(h.notes)}</p>`:''}
-    <div class="hunt-foot"><span>${h.hunters.length} hunter${h.hunters.length===1?'':'s'}${perHunter?' • '+perHunter:''}${loggedBy?' • '+loggedBy:''}</span>${isOwner() ? `<span class="hunt-actions"><button type="button" onclick="openShareCard()">📤 Share card</button><button type="button" onclick="startEdit()">Edit</button><button type="button" class="danger" onclick="deleteHunt()">Delete</button></span>` : ''}</div>
+    <div class="hunt-foot"><span>${h.hunters.length} hunter${h.hunters.length===1?'':'s'}${perHunter?' • '+perHunter:''}${loggedBy?' • '+loggedBy:''}</span>${isOwner() ? `<span class="hunt-actions"><button type="button" onclick="openShareCard()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>Share card</button><button type="button" onclick="startEdit()">Edit</button><button type="button" class="danger" onclick="deleteHunt()">Delete</button></span>` : ''}</div>
   </div>`;
 }
 
